@@ -58,7 +58,8 @@ Three things happened that day that I didn't touch:
   covers a whole expiry (to save API calls), and that shortcut skipped the
   alert check. In live mode every opening gets a full review, alert included,
   but a simulation that behaves differently from live is a simulation that
-  lies. It has to be fixed before the seller trades for real in January.
+  lies. I fixed it on 3 December: the alert is now checked at every session,
+  even when an earlier approval is kept, and a test replays that Friday.
 - The **weekly review** failed, and failed again every Friday after that. The
   model spent ~18,000 of its 20,000 tokens thinking and had nothing left to
   write with. I found and fixed it on 3 December
@@ -235,8 +236,8 @@ mode and places no orders.
 
 ## What's next
 
-- **January 2027:** the seller goes live on paper, after the simulation bug
-  above is fixed. Three months of observation, judged against the backtest.
+- **January 2027:** the seller goes live on paper. Three months of
+  observation, judged against the backtest.
 - **April 2027:** the checkpoint, with a written verdict on each pod, each
   agent and each block. The options are to size up, fix, or stop. Leverage is
   decided there and nowhere else.
@@ -255,7 +256,7 @@ salle/          the trading floor (React + TypeScript)
 docs/           charter, protocols written before each test, dated verdicts (in French)
 deploy/         server setup: IB Gateway, watchdog, systemd timers
 scripts/        research scripts, which never place orders
-tests/          1,257 tests
+tests/          1,258 tests
 ```
 
 ```bash

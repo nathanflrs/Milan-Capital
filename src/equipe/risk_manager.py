@@ -125,15 +125,27 @@ def _outils(contexte: dict, stress: callable, memos_dossier: Path,
     ]
 
 
+def frein_d_office(jour: date, dossier: Path = sc.DOSSIER) -> Optional[str]:
+    """Le motif du frein si le Research Analyst a posé une alerte ce jour-là, sinon None.
+
+    Ne consulte pas Claude et ne coûte rien : le desk le vérifie à chaque séance,
+    même quand il garde l'accord d'une relecture précédente.
+    """
+    alerte = alerte_du_jour(jour, dossier / "memos")
+    if not alerte:
+        return None
+    motif = alerte["memo"].get("recap_court", "alerte en cours")
+    return f"Frein d'office : alerte du Research Analyst — {motif}"
+
+
 def relire(contexte: dict, stress: callable, jour: date, *, client=None,
            dossier: Path = sc.DOSSIER, publier: bool = True) -> Tuple[bool, str, sc.Resultat]:
     """(ouverture autorisée ?, message, résultat). Toute défaillance vaut frein."""
     memos = dossier / "memos"
-    alerte = alerte_du_jour(jour, memos)
-    if alerte:
-        motif = alerte["memo"].get("recap_court", "alerte en cours")
+    frein = frein_d_office(jour, dossier)
+    if frein:
         r = sc.Resultat(None, 0.0, 0, erreur="alerte du Research Analyst")
-        return False, f"Frein d'office : alerte du Research Analyst — {motif}", r
+        return False, frein, r
 
     if publier:
         sc.annoncer(MEMBRE, "relecture")

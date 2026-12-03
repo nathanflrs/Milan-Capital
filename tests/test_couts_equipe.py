@@ -11,14 +11,46 @@ def _ouvrir(echeance="20261127"):
     return N(butterfly=N(echeance=echeance))
 
 
+def _sans_memos_reels(monkeypatch, dossier):
+    """Les alertes se lisent dans `dossier`, jamais dans les vrais logs/equipe."""
+    from src.equipe import risk_manager as rm
+    monkeypatch.setattr(rm.frein_d_office, "__defaults__", (dossier,))
+
+
 def test_un_barreau_simule_deja_approuve_n_est_pas_relu(tmp_path, monkeypatch):
     chemin = tmp_path / "accords.json"
+    _sans_memos_reels(monkeypatch, tmp_path)
     monkeypatch.setattr(desk, "RELECTURES_SIMULEES", chemin)
     monkeypatch.setattr(desk._accord_simule, "__defaults__", (chemin,))
     monkeypatch.setattr(desk._noter_accord_simule, "__defaults__", (chemin,))
     desk._noter_accord_simule("20261127", date(2026, 10, 27))
     ok, motif = desk._relecture(None, _ouvrir(), None, None, 0, 0, date(2026, 10, 28), "simulation")
     assert ok and "2026-10-27" in motif
+
+
+def test_une_alerte_freine_meme_un_barreau_simule_deja_approuve(tmp_path, monkeypatch):
+    # Relevé par l'Audit le 2026-11-06 : l'accord gardé de la veille passait avant
+    # l'alerte, et le vendeur a ouvert en simulation malgré elle. En réel, jamais.
+    from datetime import datetime, timezone
+    from types import SimpleNamespace as N
+    from src.equipe import socle as sc
+    chemin = tmp_path / "accords.json"
+    _sans_memos_reels(monkeypatch, tmp_path)
+    monkeypatch.setattr(desk._accord_simule, "__defaults__", (chemin,))
+    desk._noter_accord_simule("20261204", date(2026, 11, 5), chemin)
+    alerte = sc.Resultat(memo=N(model_dump=lambda: {"alerte": True,
+                                                    "recap_court": "Déroute de l'IA, Nasdaq −5,5 %"}),
+                         cout=0.0, tours=1)
+    # 8 h 31 à New York le 6 novembre.
+    sc.sauver_memo("Research Analyst", "briefing", alerte, tmp_path / "memos",
+                   datetime(2026, 11, 6, 13, 31, tzinfo=timezone.utc))
+    ok, motif = desk._relecture(None, _ouvrir("20261204"), None, None, 0, 0,
+                                date(2026, 11, 6), "simulation")
+    assert not ok and "Frein d'office" in motif and "Nasdaq" in motif
+    # Le jour suivant, sans alerte, l'accord de l'échéance reprend, sans rappeler Claude.
+    ok, motif = desk._relecture(None, _ouvrir("20261204"), None, None, 0, 0,
+                                date(2026, 11, 9), "simulation")
+    assert ok and "2026-11-05" in motif
 
 
 def test_une_autre_echeance_simulee_est_relue(tmp_path, monkeypatch):

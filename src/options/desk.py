@@ -120,15 +120,21 @@ def _relecture(ib, ouvrir, livre, chaine, spot: float, vl: float, aujourd_hui: d
 
     En simulation, rien n'est gardé d'une séance à l'autre : le même barreau revient
     chaque jour. Un accord vaut pour toute son échéance (0,31 $ par relecture sur
-    Opus). En réel, chaque ouverture reste relue.
+    Opus), mais jamais un jour d'alerte du Research Analyst : l'alerte se vérifie
+    à chaque séance, comme en réel. En réel, chaque ouverture reste relue.
     """
     echeance = ouvrir.butterfly.echeance
-    if mode != ex.MODE_REEL:
-        deja = _accord_simule(echeance)
-        if deja:
-            return True, f"Barreau simulé {echeance} déjà approuvé le {deja} : pas de nouvelle relecture."
     try:
         from src.equipe import contexte, risk_manager
+        if mode != ex.MODE_REEL:
+            # L'accord gardé passait avant l'alerte : le 2026-11-06, le vendeur a
+            # ouvert en simulation malgré elle (relevé par l'Audit le soir même).
+            frein = risk_manager.frein_d_office(aujourd_hui)
+            if frein:
+                return False, frein
+            deja = _accord_simule(echeance)
+            if deja:
+                return True, f"Barreau simulé {echeance} déjà approuvé le {deja} : pas de nouvelle relecture."
         ctx = contexte.construire(ouvrir, livre, chaine, spot, vl, aujourd_hui, _clotures_xsp(ib))
         ok, motif, _ = risk_manager.relire(ctx, contexte.fonction_de_stress(ouvrir, spot, aujourd_hui),
                                            aujourd_hui)
