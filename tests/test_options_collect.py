@@ -12,6 +12,7 @@ from datetime import date
 from types import SimpleNamespace
 
 import pandas as pd
+import pytest
 
 from src.options import collect
 
@@ -86,3 +87,45 @@ def test_journal_suit_le_dossier_choisi(tmp_path):
     collect._ecrire_journal(rangee, j)
     lignes = j.read_text().strip().splitlines()
     assert lignes[0].split(",") == collect.COLONNES_JOURNAL and len(lignes) == 3
+
+
+def test_ligne_et_photo_vide_ont_les_memes_colonnes():
+    t = SimpleNamespace(bid=None, ask=None, bidSize=None, askSize=None, last=None,
+                        close=None, volume=None, modelGreeks=None)
+    r = collect.ligne("XSP", 736.2, _contrat(), t, "2026-12-03T15:30:00+00:00", AUJ)
+    assert list(r) == collect.COLONNES_PHOTO
+
+
+class _IBSansVendredi:
+    """Un courtier factice dont la chaîne n'a aucune échéance dans la fenêtre."""
+
+    def qualifyContracts(self, *contrats):
+        return list(contrats)
+
+    def reqMktData(self, *a):
+        return SimpleNamespace(last=736.24, close=740.0, marketPrice=lambda: 736.24)
+
+    def cancelMktData(self, *a):
+        pass
+
+    def sleep(self, *a):
+        pass
+
+    def reqSecDefOptParams(self, *a):
+        return [SimpleNamespace(tradingClass="XSP", exchange="SMART",
+                                expirations=["20261224", "20261231", "20270108"],
+                                strikes=[730.0, 735.0, 740.0])]
+
+
+def test_semaine_de_noel_photo_vide_mais_lisible(tmp_path):
+    """Panne du 24/11 au 03/12/2026 : le vendredi dans 25-35 jours tombait à Noël
+    ou au Jour de l'an, la photo revenait sans colonnes et le desk s'arrêtait."""
+    from src.options import structure as st
+    lundi = date(2026, 11, 30)
+    choisir = lambda e: collect.choisir_echeances(e, lundi, 25, 35)
+    df = collect.collecter_symbole(_IBSansVendredi(), "XSP", lundi, tmp_path / "j.csv",
+                                   choisir=choisir)
+    assert df.empty and list(df.columns) == collect.COLONNES_PHOTO
+    assert df.attrs["spot"] == 736.24
+    with pytest.raises(st.PasDeButterfly, match="vendredi"):
+        st.construire(df, df.attrs["spot"], lundi)

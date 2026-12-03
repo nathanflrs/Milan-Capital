@@ -51,3 +51,26 @@ def test_une_raison_ancienne_peut_revenir(tmp_path):
     ch = tmp_path / "vus.json"
     au._noter_raisons(["Écart"], date(2026, 10, 1), ch)
     assert au.raisons_nouvelles(["Écart"], date(2026, 10, 20), ch) == ["Écart"]
+
+
+def test_une_panne_repetee_ne_compte_qu_une_fois():
+    panne = "Research Analyst (tri) en échec : BadRequestError : credit balance is too low"
+    r = au.regrouper(["Alerte du Research Analyst : gravité 5", panne, panne, panne])
+    assert r == ["Alerte du Research Analyst : gravité 5", f"{panne} (×3 dans la journée)"]
+
+
+def test_l_audit_a_plus_de_place_que_les_autres_membres():
+    import inspect
+    from src.equipe import socle as sc
+    # 20 000 coupait la revue du vendredi : l'Audit passe désormais par le flux.
+    assert au.MAX_TOKENS > sc.MAX_SANS_FLUX
+    assert inspect.signature(sc.consulter).parameters["max_tokens"].default == 16000
+    assert inspect.getsource(au.postmortem).count("max_tokens=MAX_TOKENS") == 1
+    assert inspect.getsource(au.revue).count("max_tokens=MAX_TOKENS") == 1
+
+
+def test_une_reponse_coupee_dit_ce_qu_elle_contenait():
+    from types import SimpleNamespace as N
+    from src.equipe import socle as sc
+    a = sc._anatomie([N(type="thinking", thinking="x" * 50), N(type="text", text='{"a": "b"')])
+    assert "réflexion 50 car." in a and "texte 9 car." in a and '"b"' in a

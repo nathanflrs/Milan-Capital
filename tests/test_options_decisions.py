@@ -133,3 +133,14 @@ def test_chaque_jambe_reevaluee_a_sa_propre_volatilite():
     p = dc.planifier(Livre(plus_haut=VL), smile, SPOT, VL, LUNDI, "10:30", True)
     (o,) = actions(p, dc.Ouvrir)
     assert abs(o.vega_total_apres) == pytest.approx(o.butterfly.vega_lot, rel=0.02)
+
+
+def test_photo_vide_pas_de_barreau_mais_une_seance_complete():
+    """Semaine de Noël 2026 : aucune échéance retenue, le desk le dit et continue."""
+    from src.options.collect import COLONNES_PHOTO
+    import pandas as pd
+    vide = pd.DataFrame(columns=COLONNES_PHOTO)
+    p = dc.planifier(Livre(plus_haut=VL), vide, SPOT, VL, date(2026, 11, 30), "10:30", True)
+    assert actions(p, dc.Ouvrir) == [] and not p.bloque
+    assert any("Pas de barreau" in t for _, t in p.messages)
+    assert dc.couverture(Livre(), vide, SPOT, date(2026, 11, 30))[0] == 0

@@ -37,8 +37,18 @@ from src.equipe import socle as sc
 MEMBRE = "Audit"
 MODELE = sc.SONNET
 # À « high », la réflexion consommait tout le plafond de réponse : 7 mémos sur 8
-# tronqués du 23 au 30 octobre 2026, donc payés sans rien produire.
-EFFORT = "medium"
+# tronqués du 23 au 30 octobre 2026, donc payés sans rien produire. À « medium »,
+# même chose le 5 novembre (krach, panne de crédit) : 20 205 jetons produits,
+# dont ≈ 2 000 de mémo, le reste en réflexion. Sur Sonnet 5.5, la doc
+# d'Anthropic conseille « low » d'abord ; couper la réflexion (between_tools)
+# risquerait des appels d'outils sautés avec une sortie JSON.
+EFFORT = "low"
+# 20 000 n'a pas suffi : revues du 6 et du 13 novembre coupées pile au plafond
+# (20 205 jetons dont ≈ 1 700 de mémo, le reste en réflexion), 0,57 et 0,61 $
+# payés pour rien. Anthropic conseille de prévoir le plafond pour la réflexion
+# ET la réponse. 48 000 passe par le flux (socle.MAX_SANS_FLUX) ; au pire
+# 0,48 $ de sortie par tour, sous le plafond codé de 2 $ par jour.
+MAX_TOKENS = 48000
 DEJA_VU_JOURS = 7
 MEMBRES = Literal["Volatility Trader", "Execution Trader", "Risk Manager",
                   "Research Analyst", "Middle Office", "Audit"]
@@ -117,7 +127,20 @@ def declencheurs(jour: date, dossier: Path = sc.DOSSIER, db: Path = jx.EVENEMENT
     for e in jx.evenements(jour, types=("desk",), db=db):
         if e["gravite"] in ("warning", "critical") and e["qui"] != "Risk Manager":
             raisons.append(f"Desk — {e['qui']} : {e['message'][:160]}")
-    return raisons
+    return regrouper(raisons)
+
+
+def regrouper(raisons: List[str]) -> List[str]:
+    """Une panne qui se répète (9 passages de la veille sans crédit, le 5 novembre
+    2026) est un seul problème : une ligne, avec le nombre de fois."""
+    vues: dict = {}
+    for r in raisons:
+        cle = _cle_raison(r)
+        if cle in vues:
+            vues[cle][1] += 1
+        else:
+            vues[cle] = [r, 1]
+    return [r if n == 1 else f"{r} (×{n} dans la journée)" for r, n in vues.values()]
 
 
 # ── Propositions au CIO ─────────────────────────────────────────────────────
@@ -254,7 +277,7 @@ def postmortem(jour: Optional[date] = None, *, client=None, dossier: Path = sc.D
                 + "\nExamine chaque point avec tes outils, tranche sa nature, propose les leçons utiles.")
     r = sc.consulter(MEMBRE, MODELE, MANDAT_COMMUN, "postmortem", consigne, PostMortem,
                      outils=_outils(jour, jour, dossier, db, complets=True), effort=EFFORT,
-                     client=client, journal=dossier / "couts.csv")
+                     max_tokens=MAX_TOKENS, client=client, journal=dossier / "couts.csv")
     sc.sauver_memo(MEMBRE, "postmortem", r, dossier / "memos")
     if r.ok:
         _noter_raisons(raisons, jour, dossier / "postmortem_vus.json")
@@ -278,7 +301,7 @@ def revue(fin: Optional[date] = None, *, client=None, dossier: Path = sc.DOSSIER
                 f"Trader), les constats, les leçons, puis écris le mémo commun de l'équipe au CIO.")
     r = sc.consulter(MEMBRE, MODELE, MANDAT_COMMUN, "revue", consigne, Revue,
                      outils=_outils(debut, fin, dossier, db, complets=False), effort=EFFORT,
-                     client=client, journal=dossier / "couts.csv")
+                     max_tokens=MAX_TOKENS, client=client, journal=dossier / "couts.csv")
     sc.sauver_memo(MEMBRE, "revue", r, dossier / "memos")
     if r.ok and r.memo.lecons_proposees:
         proposer(r.memo.lecons_proposees, "revue", fin, dossier / "propositions.jsonl")

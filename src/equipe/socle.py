@@ -60,6 +60,9 @@ PRIX_RECHERCHE_WEB = 0.01
 # Modèles sans repli serveur en cas de refus : Haiku 5.5 (docs Anthropic).
 AVEC_REPLI = {OPUS, SONNET}
 BETA_REPLI = "server-side-fallback-2026-07-01"
+# Au-delà, le SDK refuse l'appel simple (réponse possible de plus de 10 minutes :
+# 3 600 s × jetons / 128 000) et exige le flux.
+MAX_SANS_FLUX = 21_333
 
 TEXTES_DE_REFERENCE = ("docs/charte.md", "docs/desk/phase2_observation.md",
                        "docs/desk/equipe.md", "docs/desk/pods.md")
@@ -286,10 +289,26 @@ def _noter_cout(membre: str, tache: str, modele: str, r: Resultat,
                     "cout_usd": round(r.cout, 5), "statut": "ok" if r.ok else r.erreur})
 
 
+def _anatomie(contenu) -> str:
+    """Ce qu'une réponse coupée contenait : la réflexion a-t-elle tout pris, ou le
+    mémo tourne-t-il en boucle ? (Audit tronqué deux fois le 2026-11-05.)"""
+    morceaux = []
+    for b in contenu:
+        if b.type == "thinking":
+            morceaux.append(f"réflexion {len(getattr(b, 'thinking', '') or '')} car.")
+        elif b.type == "text":
+            t = b.text or ""
+            morceaux.append(f"texte {len(t)} car., fin : …{t[-400:]!r}")
+        else:
+            morceaux.append(b.type)
+    return " | ".join(morceaux) or "vide"
+
+
 def consulter(membre: str, modele: str, mandat: str, tache: str, consigne: str,
               format_memo: Type[BaseModel], outils: Sequence[Outil] = (),
               outils_serveur: Sequence[dict] = (), effort: str = "medium",
-              max_tours: int = 12, client=None, journal: Optional[Path] = COUTS,
+              max_tours: int = 12, max_tokens: int = 16000,
+              client=None, journal: Optional[Path] = COUTS,
               racine: Path = RACINE, textes: Sequence[str] = TEXTES_DE_REFERENCE) -> Resultat:
     """Confie une tâche à un membre et rend son mémo validé, ou None et la raison."""
     refus = plafond_atteint(journal) if journal else None
@@ -308,7 +327,7 @@ def consulter(membre: str, modele: str, mandat: str, tache: str, consigne: str,
          "cache_control": {"type": "ephemeral"}},
     ]
     par_nom = {o.nom: o for o in outils}
-    params = dict(model=modele, max_tokens=16000, system=system,
+    params = dict(model=modele, max_tokens=max_tokens, system=system,
                   tools=[o.definition() for o in outils] + list(outils_serveur),
                   output_config={"effort": effort,
                                  "format": {"type": "json_schema",
@@ -316,10 +335,17 @@ def consulter(membre: str, modele: str, mandat: str, tache: str, consigne: str,
     if not params["tools"]:
         del params["tools"]
     if modele in AVEC_REPLI:
-        appeler = lambda **kw: client.beta.messages.create(
-            betas=[BETA_REPLI], fallbacks="default", **kw)
+        api, repli = client.beta.messages, dict(betas=[BETA_REPLI], fallbacks="default")
     else:
-        appeler = lambda **kw: client.messages.create(**kw)
+        api, repli = client.messages, {}
+
+    def appeler(**kw):
+        # Un plafond large (la revue de l'Audit) passe par le flux, lu en entier à
+        # la fin : même réponse, sans la limite de durée de l'appel simple.
+        if max_tokens > MAX_SANS_FLUX:
+            with api.stream(**repli, **kw) as flux:
+                return flux.get_final_message()
+        return api.create(**repli, **kw)
 
     messages: List[dict] = [{"role": "user", "content": consigne}]
     r = Resultat(None, 0.0, 0)
@@ -338,6 +364,7 @@ def consulter(membre: str, modele: str, mandat: str, tache: str, consigne: str,
                 break
             if reponse.stop_reason == "max_tokens":
                 r.erreur = "réponse tronquée (max_tokens)"
+                print(f"[{membre}] tronquée : {_anatomie(reponse.content)}")
                 break
             messages.append({"role": "assistant", "content": reponse.content})
             if reponse.stop_reason == "pause_turn":

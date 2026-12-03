@@ -184,7 +184,9 @@ def seance(moment: str, aujourd_hui: Optional[date] = None,
                                    choisir=choisir, zone_large=ZONE_SEANCE)
         (DOSSIER / "chaines").mkdir(parents=True, exist_ok=True)
         chaine.to_parquet(DOSSIER / "chaines" / f"{aujourd_hui}_{moment.replace(':', 'h')}.parquet")
-        spot = float(chaine["spot"].iloc[0])
+        # Le cours vient de la photo elle-même, pas de sa première ligne : la
+        # photo est vide quand aucun vendredi ne tombe entre 25 et 35 jours.
+        spot = float(chaine.attrs["spot"])
 
         plan = dc.planifier(livre, chaine, spot, vl, aujourd_hui, moment, rap.ok, rap.resume())
         for role, texte in plan.messages:

@@ -49,14 +49,26 @@ class FauxClient:
 
     def __init__(self, reponses, panne=None):
         self.reponses, self.panne, self.requetes = list(reponses), panne, []
-        self.messages = NS(create=self._creer)
-        self.beta = NS(messages=NS(create=self._creer))
+        self.messages = NS(create=self._creer, stream=self._flux)
+        self.beta = NS(messages=NS(create=self._creer, stream=self._flux))
+        self.flux = 0
 
     def _creer(self, **kw):
         if self.panne:
             raise self.panne
         self.requetes.append(kw)
         return self.reponses.pop(0)
+
+    def _flux(self, **kw):
+        """Comme le SDK : un gestionnaire de contexte dont on lit le message final."""
+        from contextlib import contextmanager
+
+        @contextmanager
+        def ouvrir():
+            self.flux += 1
+            m = self._creer(**kw)
+            yield NS(get_final_message=lambda: m)
+        return ouvrir()
 
 
 def consulter(client, **kw):
@@ -238,3 +250,14 @@ def test_alerte_budget_une_fois_par_mois(tmp_path):
     assert sc.alerter_si_seuil(journal, maintenant, envoyer=envoyer)
     assert not sc.alerter_si_seuil(journal, maintenant, envoyer=envoyer)     # une seule fois
     assert len(envois) == 1 and "15.50 $" in envois[0][1]
+
+
+def test_grand_plafond_passe_par_le_flux_avec_le_repli():
+    """Revue de l'Audit coupée à 20 000 jetons (6 et 13/11/2026) : au-delà de la
+    limite de l'appel simple, le même appel passe par le flux, repli compris."""
+    c = FauxClient([reponse([bloc_texte(MEMO_OK)])])
+    r = consulter(c, modele=sc.SONNET, max_tokens=48000)
+    assert r.ok and c.flux == 1
+    assert c.requetes[0]["max_tokens"] == 48000 and c.requetes[0]["fallbacks"] == "default"
+    c = FauxClient([reponse([bloc_texte(MEMO_OK)])])
+    assert consulter(c, max_tokens=16000).ok and c.flux == 0

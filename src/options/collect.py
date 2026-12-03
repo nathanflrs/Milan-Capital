@@ -54,6 +54,12 @@ SORTIE = Path("logs/options_chain")
 JOURNAL = SORTIE / "journal.csv"
 COLONNES_JOURNAL = ["date", "symbole", "spot", "echeances", "contrats",
                     "avec_prix", "avec_grecques", "duree_s", "type_donnees"]
+# Les colonnes d'une photo, dans l'ordre de ligne() : une photo vide les
+# garde, pour que ses lecteurs n'aient pas à traiter un tableau sans colonnes.
+COLONNES_PHOTO = ["horodatage", "symbole", "spot", "echeance", "dte", "strike", "type",
+                  "conid", "bid", "ask", "bid_size", "ask_size", "dernier", "cloture_veille",
+                  "volume", "vol_implicite", "delta", "gamma", "vega", "theta",
+                  "prix_modele", "sous_jacent_modele"]
 
 DTE_MIN, DTE_MAX = 7, 60
 ZONE_FINE = 0.03          # tous les prix d'exercice à ±3 %
@@ -209,7 +215,11 @@ def collecter_symbole(ib, symbole: str, aujourd_hui: date,
             lignes.append(ligne(symbole, spot, c, t, horodatage, aujourd_hui))
             ib.cancelMktData(c)
 
-    df = pd.DataFrame(lignes)
+    # Aucune échéance retenue (vendredis fériés : Noël, Jour de l'an) → photo
+    # vide, mais avec ses colonnes et le cours : le desk doit pouvoir dire
+    # « pas de barreau » au lieu de s'arrêter (panne du 24/11 au 03/12/2026).
+    df = pd.DataFrame(lignes, columns=COLONNES_PHOTO)
+    df.attrs["spot"] = spot
     _ecrire_journal({
         "date": aujourd_hui.isoformat(), "symbole": symbole, "spot": spot,
         "echeances": len(echeances), "contrats": len(df),
