@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="design/logo-horizontal-blanc.svg">
-    <img src="design/logo-horizontal.svg" alt="Milan Capital" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset="design/logo-readme-blanc.png">
+    <img src="design/logo-readme.png" alt="Milan Capital" width="420">
   </picture>
 </p>
 
