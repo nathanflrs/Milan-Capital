@@ -528,6 +528,27 @@ def test_un_stop_constate_le_lendemain_est_juge_sur_les_deux_seances():
 
 def test_controle_attend_la_barre_et_ne_se_repete_pas(tmp_path):
     f, livre = tmp_path / "c.csv", lv.Livre(trades=[trade(59.0), trade(62.0, ferme="2026-12-22")])
-    assert [c.ferme_le for c in cp.passer(livre, {"LEN": BARRES}, f)] == ["2026-12-21"]
-    assert cp.passer(livre, {"LEN": BARRES}, f) == [] and cp.passer(livre, {}, f) == []
+    soir = date(2026, 12, 22)                             # le trade du jour attend demain
+    (t,) = cp.a_controler(livre, soir, f)
+    assert t.ferme_le == "2026-12-21"
+    assert cp.passer([t], {}, f) == [] and cp.a_controler(livre, soir, f) == [t]    # sans barre : il attend
+    assert [c.ferme_le for c in cp.passer([t], {"LEN": BARRES}, f)] == ["2026-12-21"]
+    assert cp.a_controler(livre, soir, f) == [] and len(cp.a_controler(livre, date(2026, 12, 23), f)) == 1
     assert cp.bilan(f) == (652.0, 264.0, 1, 1)
+
+
+def test_le_controle_lit_des_cours_non_ajustes(monkeypatch):
+    """Des cours ajustés d'un dividende faisaient passer FIS pour impossible."""
+    import yfinance as yf
+    vus = []
+
+    class Titre:
+        def __init__(self, t):
+            self.t = t
+
+        def history(self, **k):
+            vus.append((self.t, k["auto_adjust"], str(k["start"]), str(k["end"])))
+            return BARRES
+    monkeypatch.setattr(yf, "Ticker", Titre)
+    assert set(cp.barres_brutes([trade(59.0), trade(62.0)], date(2026, 12, 22))) == {"LEN"}
+    assert vus == [("LEN", False, "2026-12-17", "2026-12-22")]

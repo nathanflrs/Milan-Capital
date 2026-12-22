@@ -14,13 +14,17 @@ le prix du courtier : il doit continuer à concorder avec le compte.
 
     logs/prop/controle_prix.csv    une ligne par trade fermé et contrôlé
 
-Un trade n'est contrôlé que lorsque la barre de son jour de sortie est
-collectée, donc le lendemain.
+Les cours comparés sont BRUTS, relus chez Yahoo pour l'occasion. Ceux de la
+collecte quotidienne sont ajustés : chaque dividende détaché réécrit le passé, et
+FIS, sorti à un prix bien réel, passait pour impossible (vérifié le 2026-12-22).
+
+Un trade est contrôlé à partir du lendemain, quand sa séance est complète.
 """
 from __future__ import annotations
 
 import csv
 from dataclasses import asdict, dataclass, fields
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -29,7 +33,7 @@ import pandas as pd
 from src.prop.livre import Livre, Trade
 
 JOURNAL = Path("logs/prop/controle_prix.csv")
-# 0,1 % : arrondis des barres et ajustement d'un dividende détaché entre-temps.
+# 0,1 % : arrondis des barres.
 TOLERANCE = 0.001
 
 
@@ -89,11 +93,28 @@ def lire(chemin: Path = JOURNAL) -> List[dict]:
         return list(csv.DictReader(f))
 
 
-def passer(livre: Livre, ohlcv: Dict[str, pd.DataFrame], chemin: Path = JOURNAL) -> List[Controle]:
-    """Contrôle les trades fermés qui ne l'ont pas encore été ; rend les nouveaux contrôles."""
+def a_controler(livre: Livre, jour: date, chemin: Path = JOURNAL) -> List[Trade]:
+    """Les trades fermés avant `jour` et pas encore contrôlés."""
     faits = {(l["id"], l["ferme_le"], int(l["quantite"])) for l in lire(chemin)}
-    nouveaux = [c for c in (controler(t, ohlcv.get(t.ticker)) for t in livre.trades)
-                if c is not None and c.cle not in faits]
+    return [t for t in livre.trades
+            if t.ferme_le < jour.isoformat() and (t.id, t.ferme_le, t.quantite) not in faits]
+
+
+def barres_brutes(trades: List[Trade], jour: date) -> Dict[str, pd.DataFrame]:
+    """Barres quotidiennes non ajustées des dividendes, jusqu'à la veille de `jour`."""
+    import yfinance as yf
+    depuis: Dict[str, str] = {}
+    for t in trades:
+        depuis[t.ticker] = min(t.ouvert_le, depuis.get(t.ticker, t.ouvert_le))
+    return {ticker: yf.Ticker(ticker).history(start=date.fromisoformat(d) - timedelta(days=1), end=jour,
+                                              auto_adjust=False)
+            for ticker, d in depuis.items()}
+
+
+def passer(trades: List[Trade], barres: Dict[str, pd.DataFrame],
+           chemin: Path = JOURNAL) -> List[Controle]:
+    """Contrôle ces trades et note le résultat. Un trade sans barre attend le prochain passage."""
+    nouveaux = [c for c in (controler(t, barres.get(t.ticker)) for t in trades) if c is not None]
     if nouveaux:
         chemin.parent.mkdir(parents=True, exist_ok=True)
         entete = not chemin.exists()

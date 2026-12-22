@@ -181,7 +181,7 @@ def passage(moment: str, jour: Optional[date] = None, livre_chemin: Path = lv.LI
         if moment == "cloture":
             sauver()
             noter_journee(jour, vl, livre, resultat_jour, mode)
-            _controler_prix(livre, vue.ohlcv, dire)
+            _controler_prix(livre, jour, dire)
             dire(f"Clôture : {len(livre.positions)} position(s), résultat du jour "
                  f"{resultat_jour:+,.0f} $, {len(rap.fermes)} sortie(s) chez le courtier.")
             return 0
@@ -313,11 +313,12 @@ def passage(moment: str, jour: Optional[date] = None, livre_chemin: Path = lv.LI
         ib.disconnect()
 
 
-def _controler_prix(livre: lv.Livre, ohlcv: Dict, dire) -> None:
+def _controler_prix(livre: lv.Livre, jour: date, dire) -> None:
     """Signale les exécutions à des prix qui n'ont pas existé. Ne bloque jamais la clôture."""
     from src.prop import controle_prix as cp
     try:
-        nouveaux = cp.passer(livre, ohlcv)
+        restants = cp.a_controler(livre, jour)
+        nouveaux = cp.passer(restants, cp.barres_brutes(restants, jour)) if restants else []
         for c in nouveaux:
             if not c.sortie_possible:
                 dire(f"{c.ticker} : sorti à {c.sortie:g} selon le compte paper, mais le titre a coté "
