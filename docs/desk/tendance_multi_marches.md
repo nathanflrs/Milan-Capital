@@ -44,3 +44,38 @@ automne 2026) et résultat par famille de marchés.
 - Certains n'existent que depuis 2010 ou 2011 : le portefeuille compte moins de
   marchés au début.
 - La liste des 25 marchés est faite en 2026, avec des ETF qui ont survécu.
+
+---
+
+## 5. Résultats — 2026-12-22 : **ÉCHOUÉ**
+
+| Net du taux sans risque | Par an | Sharpe | Pire baisse | Corrélation S&P 500 |
+|---|---|---|---|---|
+| **La règle, 2008-2026** | **+0,6 %** [−1,3 ; +2,5] | **0,12** | −16 % | −0,36 |
+| 2008-2016 | +1,2 % [−1,7 ; +4,4] | 0,22 | −9 % | −0,44 |
+| 2017-2026 | 0,0 % [−2,3 ; +2,5] | 0,00 | −16 % | −0,25 |
+| Sans frais | +1,7 % [−0,2 ; +3,7] | 0,36 | | |
+| Levier permis 200 % | +1,2 % [−2,0 ; +4,5] | 0,15 | −26 % | −0,30 |
+| S&P 500, même période | +10,8 % | 0,55 | −53 % | |
+
+Le Sharpe de 0,12 est loin du seuil « encourageant » (0,3).
+
+- **Les frais mangent les deux tiers du gain** : 1,1 point sur 1,7. Renouveler
+  toutes les semaines fait tourner le portefeuille 21,6 fois par an.
+- **Sans levier, le capital dort** : 35 % de l'exposition va aux obligations à
+  deux ans (SHY), les moins volatiles. Le portefeuille n'atteint que 4,8 % de
+  volatilité au lieu des 10 % visés.
+- **Dans les krachs, elle a gagné quatre fois sur quatre** : 2008 +16,9 %, Covid
+  +5,6 %, 2022 +9,4 %, automne 2026 +1,7 %. À lire avec prudence : ces dates sont
+  choisies d'après les creux du S&P 500, ce qui flatte toute stratégie opposée.
+
+**Le raisonnement qui s'est révélé faux** : la proposition du 22 décembre plaçait
+ce moteur en premier, sur la foi d'études menées avec du levier et bien plus de
+marchés. Sans levier et avec 25 marchés, l'avantage disparaît dans les frais.
+
+**Contrôles du moteur** : signes au hasard ≈ 0 avant frais, signes du futur
++48 % par an, poids inchangés quand on efface les données postérieures.
+
+**Ce qui reste ouvert** : les frais réels des futures sont plus bas que 5 pb et un
+renouvellement mensuel tournerait moins. C'est une idée née **après** avoir vu le
+résultat : elle ne peut se vérifier que sur l'avenir, pas sur ces données.

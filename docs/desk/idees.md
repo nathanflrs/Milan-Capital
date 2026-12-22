@@ -36,6 +36,9 @@ mieux que deux bonnes stratégies qui perdent le même jour.
 | **Le risque** | Perd dans les marchés sans direction et lors des retournements brusques. Longues traversées du désert. |
 | **Pour nous** | **Le meilleur candidat de complément connu** : il a tendance à gagner dans les krachs longs (2008, 2022), précisément quand la vente de volatilité perd. ⚠️ Ce n'est pas ce que faisaient les agents « tendance » de la v1 : eux achetaient seulement, sur 11 actions — et ont échoué (`docs/verdicts_agents.md`). Les MES sont déjà autorisés sur le compte ; les autres futures sont à vérifier par simulation, comme à l'étape 1. |
 
+> **Testé le 2026-12-22 : ÉCHOUÉ sans levier** (+0,6 % par an [−1,3 ; +2,5], Sharpe
+> 0,12, 25 marchés, 2008-2026). Détail : `docs/desk/tendance_multi_marches.md`.
+
 ## 3. Le momentum de fin de journée
 
 | | |
@@ -52,6 +55,8 @@ mieux que deux bonnes stratégies qui perdent le même jour.
 
 | Idée | D'où elle vient | Statut |
 |---|---|---|
+| **Prop diversifié** : 50 petites positions sur tous les indicateurs | Demande de Nathan, 2026-12-22 | **Testé, ÉCHOUÉ** : −3,0 % par an [−7,0 ; +1,3], `docs/desk/prop_diversifie.md` |
+| **Étendre la dérive après résultats** à des entreprises plus petites | Suite du Prop, 2026-12-22 | **Écarté** : la règle a échoué sur le S&P 500 (+0,04 % par trade [−0,11 ; +0,18], négatif depuis 2020), `docs/desk/derive_apres_resultats.md` |
 | **Échelle quotidienne** (options à ~9 jours, un barreau par jour) | Demande de flux de Nathan, 2026-10-22 | Au plan (étape 4-bis), protocole à écrire — proxy VIX9D |
 | **Freiner sur un bond du VIX** | Leçon de la phase 1-ter : la prime paraît la plus grosse au début d'un krach | Rôle naturel du Risk Manager ; à tester comme frein, jamais comme accélérateur |
 | **Puts lointains en plus des ailes** | Choix de Nathan pour l'observation (les ailes suffisent) | Le PPUT a coûté 2,6 %/an : à ne tester qu'en combinaison avec le desk |

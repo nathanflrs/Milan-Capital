@@ -61,3 +61,51 @@ hypothèse à suivre vers l'avenir.
   découvert sur une société rachetée perd : leur absence flatte la jambe vendeuse.
 - Exécuter à l'ouverture suppose d'obtenir le cours d'ouverture ; le système
   passe ses ordres à 9 h 45.
+
+---
+
+## 6. Résultats — 2026-12-22 : **ÉCHOUÉ**
+
+| Rendement net par an | 2010-2019 | 2020 → août 2026 | Les deux réunies |
+|---|---|---|---|
+| **La règle (50 lignes, 5 pb de frais)** | **−1,1 %** [−5,8 ; +3,5] | **−6,1 %** [−13,8 ; +1,1] | **−3,0 %** [−7,0 ; +1,3] |
+| La même sans aucun frais | +2,6 % [−2,2 ; +7,4] | −2,3 % [−10,3 ; +5,1] | +0,7 % [−3,5 ; +4,7] |
+| À 10 pb de frais | −4,5 % | −9,7 % | −6,5 % [−10,7 ; −2,5] |
+| Achats seuls, écart au marché | −2,7 % | −5,6 % | −3,9 % [−7,7 ; −0,2] |
+
+Pire baisse sur les deux périodes réunies : **−47 %**. Du 14 août au 21 décembre 2026 (90 séances,
+jamais regardées) : environ **−8 %**, intervalle traversant zéro.
+
+- **Les indicateurs ne classent pas les actions.** Même gratuite, la règle ne se
+  distingue pas de zéro. Ce n'est donc pas un problème de réglage des frais.
+- **Les frais font le reste** : environ 3,7 points par an. Un achat sur quatre
+  seulement est encore dans la liste cinq séances plus tard.
+- **Aucune famille ne passe** : tendance −4,0 %, retour −0,5 %, risque et volume
+  −5,5 %. Aucun des douze indicateurs seuls n'a un intervalle au-dessus de zéro.
+
+**Le raisonnement qui s'est révélé faux** : « combinés, des indicateurs faibles
+finissent par faire un signal ». Cela suppose que chacun contienne un peu
+d'information. Tendance et retour à la moyenne se contredisent : leur moyenne
+s'annule au lieu de se renforcer.
+
+**Contrôles du moteur** : des scores tirés au hasard perdent 5,5 % par an (les
+frais), un score qui connaît le futur gagne énormément, et les indicateurs
+recalculés sont ceux de `src/prop/indicateurs.py` aux arrondis près.
+
+**Corrigé entre deux exécutions** : trois listes de l'indice en cache
+(22, 29 et 30 novembre 2025) sont vides et privaient le test de membres pendant
+28 séances. La liste précédente est désormais conservée. Avant correction :
+−2,9 % ; après : −3,0 %. Même verdict. Ces listes vides peuvent aussi toucher les
+autres scripts qui lisent `logs/universe_cache` : à vérifier.
+
+## 7. Ce qui bride vraiment le Prop actuel
+
+Le plafond de 8 positions n'a jamais été atteint : **3 au plus** depuis le
+23 octobre. Sur 19 ordres d'entrée, **8 exécutés et 11 annulés**. À la clôture,
+24 journées sur 37 sans position, dont 11 dues à la panne de crédit
+(19 novembre → 3 décembre).
+
+Le flux est donc limité par le nombre de publications de résultats, pas par les
+règles de taille. Et l'élargir en forçant des ordres coûterait : les dossiers
+refusés par Claude auraient rendu −0,46 R en moyenne (36), les entrées annulées
+−0,57 R (11). Petits échantillons, mais aucun ne plaide pour en faire plus.

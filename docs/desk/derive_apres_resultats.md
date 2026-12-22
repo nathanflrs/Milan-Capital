@@ -86,3 +86,59 @@ investi**, qui n'a pas ce défaut. **RÉUSSI** exige désormais que les **deux**
 mesures remplissent la condition de la section 5. Le critère devient plus dur, pas
 plus facile. Pour le taux de base, « loin de tout résultat » veut dire : aucune
 séance de réaction dans les 10 séances qui précèdent et les 20 qui suivent.
+
+---
+
+## 8. Résultats — 2026-12-22 : **ÉCHOUÉ**
+
+28 018 publications de membres de l'indice, **7 875 trades** en 16 ans.
+
+| Par trade, frais déduits | 2010-2019 | 2020 → août 2026 | Les deux réunies |
+|---|---|---|---|
+| **Rendement net** | +0,19 % [+0,01 ; +0,38] | **−0,16 %** [−0,40 ; +0,08] | **+0,04 %** [−0,11 ; +0,18] |
+| Taux de base (dates au hasard) | −0,17 % | −0,14 % | −0,16 % |
+| Écart au taux de base | **+0,36 %** [+0,16 ; +0,57] | −0,03 % [−0,28 ; +0,23] | +0,19 % [+0,03 ; +0,36] |
+| À 10 pb de frais | +0,09 % | −0,26 % | −0,06 % [−0,22 ; +0,09] |
+| R net, stop à 0,5 % ou plus (voir plus bas) | +0,06 R [+0,02 ; +0,10] | −0,04 R [−0,08 ; +0,01] | +0,02 R [−0,01 ; +0,05] |
+
+- **L'effet a existé, il a disparu.** Dans les années 2010, la règle battait
+  nettement le hasard. Depuis 2020, plus rien : elle fait comme des dates tirées au
+  sort.
+- **Ce n'est pas la faute des stops.** Sans stop ni objectif, avant frais, la dérive
+  à 10 séances est de +0,17 % puis +0,11 % : à peine plus que les 0,10 % de frais,
+  et indiscernable de zéro depuis 2020.
+- **Les achats ne gagnent que par le marché.** +0,51 % par achat puis +0,42 %, mais des
+  achats au hasard sur les mêmes actions rapportaient déjà +0,34 % puis +0,19 % ;
+  l'écart n'est significatif sur aucune des deux périodes. **Les ventes à découvert perdent** :
+  −0,67 % [−1,11 ; −0,22] depuis 2020.
+
+| Portefeuille, par an | Les deux réunies | 2020 → août 2026 | Pire baisse |
+|---|---|---|---|
+| 8 lignes de 8 % (règles actuelles) | −0,9 % [−4,1 ; +2,2] | −2,6 % | −35 % |
+| 16 lignes de 4 % (plus diversifié) | 0,0 % [−2,2 ; +2,1] | −3,0 % | −27 % |
+
+Diversifier davantage réduit la pire baisse. Cela ne crée pas de gain.
+
+**Le raisonnement qui s'est révélé faux** : fonder le Prop sur un effet publié en
+1989 sans vérifier qu'il existait encore. Il aurait fallu faire ce test le
+22 octobre, avant le premier ordre.
+
+**Contrôles.** Le test retrouve 39 des 44 titres notés par le vrai Prop en novembre
+et décembre 2026, tous dans le même sens, et leur donne −0,37 R ; le bilan, avec les
+prix de 9 h 45, donnait −0,28 R sur ses 57 cas. Les 8 cas calculés à la main sont exacts.
+
+**La mesure en R de la section 4 est illisible sur 2020-2026** (−6,8 R en moyenne).
+Deux trades de 2024 (CAH et WDC) ouvrent exactement sur leur stop et comptent pour
+−14 500 R et −8 400 R. L'amendement l'avait prévu. Le tableau écarte les 3 % de trades
+dont le stop est à moins de 0,5 % : ce filtre a été choisi **après** avoir vu le
+problème, mais le verdict ne dépend pas de lui, puisque le rendement en % échoue seul.
+
+## 9. Ce que cela change pour le Prop
+
+1. **On n'élargit pas** à des entreprises plus petites : la condition n'est pas
+   remplie.
+2. **La règle ne justifie plus le pod.** S'il gagne, ce sera par le tri de Claude :
+   +0,03 R sur les 21 titres choisis, −0,46 R sur les 36 refusés, écart +0,49 R
+   [−0,10 ; +1,11]. Encourageant, pas prouvé.
+3. **Pour trancher** : prouver un gain de 0,3 R demande environ 70 choix de Claude.
+   Il y en a 21.
