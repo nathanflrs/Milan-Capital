@@ -96,3 +96,36 @@ def test_chaine_trop_courte_refuse_d_ouvrir():
 def test_pas_d_echeance_pas_de_butterfly():
     with pytest.raises(st.PasDeButterfly, match="vendredi"):
         st.construire(chaine(echeances=("20261113",)), SPOT, AUJ)
+
+
+def _sans(c, type_, colonnes, condition):
+    c = c.copy()
+    c.loc[(c["type"] == type_) & condition(c["strike"]), colonnes] = None
+    return c
+
+
+def test_une_aile_sans_acheteur_s_achete_quand_meme():
+    """Du 27/10 au 22/12/2026, 14 séances sur 32 refusées pour un bid absent sur l'aile call."""
+    b = st.construire(_sans(chaine(), "C", ["bid"], lambda k: k >= 800), SPOT, AUJ)
+    assert b.aile_call == 850.0 and b.jambes[3].bid == 0.0 and b.jambes[3].ask > 0
+    assert b.credit_naturel == pytest.approx(st.construire(chaine(), SPOT, AUJ).credit_naturel)
+
+
+def test_le_centre_vendu_exige_toujours_un_acheteur():
+    c = _sans(chaine(), "C", ["bid"], lambda k: k == 766)
+    assert st.construire(c, SPOT, AUJ).centre in (765.0, 767.0)
+
+
+def test_cotations_manquantes_ne_decentrent_pas_la_position():
+    """28/10/2026 : centre à 781 pour un cours de 773, faute de prix plus près."""
+    c = _sans(chaine(), "C", ["bid", "ask"], lambda k: abs(k - SPOT) < 7)
+    with pytest.raises(st.PasDeButterfly, match="près du cours"):
+        st.construire(c, SPOT, AUJ)
+
+
+def test_cotations_manquantes_n_eloignent_pas_l_aile():
+    """22/12/2026 : première aile call cotée à 900 au lieu de 810."""
+    larges = choisir_strikes([float(k) for k in range(500, 1000)], SPOT, 0.35)
+    c = _sans(chaine(strikes=larges), "C", ["bid", "ask"], lambda k: (k > 800) & (k < 900))
+    with pytest.raises(st.PasDeButterfly, match="autour des ailes"):
+        st.construire(c, SPOT, AUJ)

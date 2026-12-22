@@ -80,15 +80,23 @@ def _cotation(chaine: pd.DataFrame, echeance: str, type_: str, strike: float):
     return l
 
 
+def _aile_a_revendre(chaine: pd.DataFrame, echeance: str, type_: str, strike: float):
+    c = chaine[(chaine["echeance"] == echeance) & (chaine["strike"] == strike)]
+    ailes = st._achetables(c, type_)
+    return None if ailes.empty else ailes.iloc[0]
+
+
 def prix_fermeture(b: Barreau, chaine: pd.DataFrame) -> Optional[Tuple[float, float]]:
     """(débit au milieu, débit au prix affiché) pour fermer un barreau, par unité.
 
     Fermer = racheter le corps vendu (on paie l'ask) et revendre les ailes
-    (on reçoit le bid). None si une jambe n'a pas de prix.
+    (on reçoit le bid). Une aile sans acheteur affiché se revend zéro : à 7 jours
+    de l'échéance c'est le cas courant, et l'exiger empêcherait toute fermeture.
+    None si une autre cotation manque.
     """
     milieu = naturel = 0.0
     for t, k, sens in b.jambes:
-        l = _cotation(chaine, b.echeance, t, k)
+        l = _cotation(chaine, b.echeance, t, k) if sens < 0 else _aile_a_revendre(chaine, b.echeance, t, k)
         if l is None:
             return None
         rachat = -sens                      # +1 : on rachète ; −1 : on revend

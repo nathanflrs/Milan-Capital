@@ -187,7 +187,7 @@ def seance(moment: str, aujourd_hui: Optional[date] = None,
         choisir = lambda exps: sorted(set(choisir_echeances(exps, aujourd_hui, 25, 35)) | (
             ouvertes & set(exps)))
         chaine = collecter_symbole(ib, "XSP", aujourd_hui, DOSSIER / "chaines.csv",
-                                   choisir=choisir, zone_large=ZONE_SEANCE)
+                                   choisir=choisir, zone_large=ZONE_SEANCE, relectures=1)
         (DOSSIER / "chaines").mkdir(parents=True, exist_ok=True)
         chaine.to_parquet(DOSSIER / "chaines" / f"{aujourd_hui}_{moment.replace(':', 'h')}.parquet")
         # Le cours vient de la photo elle-même, pas de sa première ligne : la

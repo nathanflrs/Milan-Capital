@@ -144,3 +144,16 @@ def test_photo_vide_pas_de_barreau_mais_une_seance_complete():
     assert actions(p, dc.Ouvrir) == [] and not p.bloque
     assert any("Pas de barreau" in t for _, t in p.messages)
     assert dc.couverture(Livre(), vide, SPOT, date(2026, 11, 30))[0] == 0
+
+
+def test_une_aile_sans_acheteur_n_empeche_pas_la_fermeture():
+    """À 7 jours, une aile à 85 points du cours n'a souvent plus d'acheteur affiché."""
+    c = CH.copy()
+    aile = (c["echeance"] == "20261030") & (c["strike"] == 850.0) & (c["type"] == "C")
+    c.loc[aile, "bid"] = None
+    complet = dc.prix_fermeture(barreau("20261030"), CH)
+    milieu, naturel = dc.prix_fermeture(barreau("20261030"), c)
+    assert naturel >= complet[1] - 1e-9 and milieu >= complet[0] - 1e-9     # jamais flatteur
+    corps = (c["echeance"] == "20261030") & (c["strike"] == 765.0) & (c["type"] == "C")
+    c.loc[corps, "bid"] = None                       # une jambe vendue sans prix : on attend
+    assert dc.prix_fermeture(barreau("20261030"), c) is None

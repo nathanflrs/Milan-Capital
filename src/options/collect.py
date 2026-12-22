@@ -46,7 +46,7 @@ import sys
 import time
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Callable, Iterable, List, Optional, Sequence
+from typing import Callable, Dict, Iterable, List, Optional, Sequence
 
 import pandas as pd
 
@@ -179,9 +179,10 @@ def _cours(ib, contrat) -> Optional[float]:
 def collecter_symbole(ib, symbole: str, aujourd_hui: date,
                       journal: Path = JOURNAL,
                       choisir: Optional[Callable[[Iterable[str]], List[str]]] = None,
-                      zone_large: float = ZONE_LARGE) -> pd.DataFrame:
+                      zone_large: float = ZONE_LARGE, relectures: int = 0) -> pd.DataFrame:
     """Photo de la chaîne. Par défaut, celle du collecteur quotidien ; le desk
-    passe ses propres échéances (`choisir`) et une zone plus large."""
+    passe ses propres échéances (`choisir`), une zone plus large, et redemande
+    `relectures` fois les contrats revenus sans prix de vente."""
     from ib_insync import Contract, Option
 
     debut = time.time()
@@ -206,14 +207,22 @@ def collecter_symbole(ib, symbole: str, aujourd_hui: date,
     qualifies = [c for c in ib.qualifyContracts(*candidats) if c.conId]
 
     horodatage = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    lignes = []
-    for i in range(0, len(qualifies), LOT):
-        lot = qualifies[i:i + LOT]
-        tickers = [ib.reqMktData(c, "", False, False) for c in lot]
-        ib.sleep(ATTENTE_LOT)
-        for c, t in zip(lot, tickers):
-            lignes.append(ligne(symbole, spot, c, t, horodatage, aujourd_hui))
-            ib.cancelMktData(c)
+    photo: Dict[int, dict] = {}
+    a_lire = qualifies
+    for passage in range(1 + relectures):
+        for i in range(0, len(a_lire), LOT):
+            lot = a_lire[i:i + LOT]
+            tickers = [ib.reqMktData(c, "", False, False) for c in lot]
+            ib.sleep(ATTENTE_LOT)
+            for c, t in zip(lot, tickers):
+                l = ligne(symbole, spot, c, t, horodatage, aujourd_hui)
+                if passage == 0 or l["ask"] is not None:
+                    photo[c.conId] = l
+                ib.cancelMktData(c)
+        a_lire = [c for c in qualifies if photo[c.conId]["ask"] is None]
+        if not a_lire:
+            break
+    lignes = [photo[c.conId] for c in qualifies]
 
     # Aucune échéance retenue (vendredis fériés : Noël, Jour de l'an) → photo
     # vide, mais avec ses colonnes et le cours : le desk doit pouvoir dire

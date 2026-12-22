@@ -129,3 +129,41 @@ def test_semaine_de_noel_photo_vide_mais_lisible(tmp_path):
     assert df.attrs["spot"] == 736.24
     with pytest.raises(st.PasDeButterfly, match="vendredi"):
         st.construire(df, df.attrs["spot"], lundi)
+
+
+class _IBLent(_IBSansVendredi):
+    """Le call 740 n'a de prix qu'à la deuxième demande ; le put 740, jamais."""
+
+    def __init__(self):
+        self.demandes = []
+
+    def qualifyContracts(self, *contrats):
+        for c in contrats:
+            c.conId = c.conId or int(getattr(c, "strike", 0) or 1) * 10 + (getattr(c, "right", "") == "C")
+        return list(contrats)
+
+    def reqSecDefOptParams(self, *a):
+        return [SimpleNamespace(tradingClass="XSP", exchange="SMART", expirations=["20270108"],
+                                strikes=[735.0, 740.0])]
+
+    def reqMktData(self, c, *a):
+        if c.secType != "OPT":
+            return super().reqMktData()
+        cle = (c.right, c.strike)
+        self.demandes.append(cle)
+        muet = c.strike == 740.0 and (c.right == "P" or self.demandes.count(cle) == 1)
+        prix = -1 if muet else 2.0
+        return SimpleNamespace(bid=prix, ask=prix, bidSize=1, askSize=1, last=None, close=None,
+                               volume=None, modelGreeks=None)
+
+
+def test_les_contrats_sans_prix_sont_redemandes_une_fois(tmp_path):
+    ib, lundi = _IBLent(), date(2026, 12, 7)
+    lire = lambda n: collect.collecter_symbole(ib, "XSP", lundi, tmp_path / "j.csv", relectures=n)
+    df = lire(1).set_index(["type", "strike"])
+    assert len(df) == 4 and df.at[("C", 740.0), "ask"] == 2.0
+    assert pd.isna(df.at[("P", 740.0), "ask"])
+    assert len(ib.demandes) == 6                     # 4 contrats, puis les 2 muets
+    ib.demandes.clear()
+    lire(0)
+    assert len(ib.demandes) == 4                     # le collecteur quotidien ne change pas

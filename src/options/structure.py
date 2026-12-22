@@ -32,6 +32,12 @@ VEGA_CIBLE = 0.0011        # 0,11 % de la valeur liquidative par point de vol (p
 PERTE_MAX_POSITION = 0.02  # charte, section 5
 MULTIPLICATEUR = 100
 
+# Garde-fous de cotation (amendement 3 du protocole, 2026-12-22). Des prix
+# manquants ne doivent ni décentrer la position, ni éloigner une aile : mieux
+# vaut attendre le lendemain qu'ouvrir une autre structure que celle du protocole.
+ECART_CENTRE_MAX = 0.005     # centre à 0,5 % du cours au plus
+ECART_AILE_MAX = 10.0        # aile à 10 points au plus au-delà de la distance prévue
+
 
 class PasDeButterfly(ValueError):
     """La chaîne ne permet pas d'ouvrir la position prévue — la raison est dans le message."""
@@ -112,6 +118,18 @@ def _cotees(chaine: pd.DataFrame, type_: str) -> pd.DataFrame:
     return c[(c["ask"] >= c["bid"]) & (c["ask"] > 0)].set_index("strike").sort_index()
 
 
+def _achetables(chaine: pd.DataFrame, type_: str) -> pd.DataFrame:
+    """Les options qu'on peut ACHETER : un prix de vente suffit.
+
+    Une aile lointaine vaut quelques cents et n'a souvent aucun acheteur affiché.
+    L'exiger a bloqué l'ouverture 14 séances sur 32 entre le 27/10 et le 22/12/2026.
+    Sans acheteur, elle est comptée revendable zéro : l'hypothèse la plus prudente.
+    """
+    c = chaine[(chaine["type"] == type_) & chaine["ask"].notna() & (chaine["ask"] > 0)].copy()
+    c["bid"] = c["bid"].fillna(0.0)
+    return c[c["ask"] >= c["bid"]].set_index("strike").sort_index()
+
+
 def _jambe(ligne: pd.Series, type_: str, strike: float, sens: int) -> Jambe:
     nb = lambda x: None if pd.isna(x) else float(x)
     return Jambe(type_, float(strike), sens, float(ligne["bid"]), float(ligne["ask"]),
@@ -130,6 +148,9 @@ def construire(chaine: pd.DataFrame, spot: float, aujourd_hui: date) -> Butterfl
         raise PasDeButterfly(f"{echeance} : aucun prix d'exercice coté en put et en call")
 
     centre = float(min(communs, key=lambda k: (abs(k - spot), k)))
+    if abs(centre / spot - 1) > ECART_CENTRE_MAX:
+        raise PasDeButterfly(f"{echeance} : cotations manquantes près du cours, le centre le plus "
+                             f"proche serait {centre:g} pour un cours de {spot:g}")
     ivs = [x for x in (puts.at[centre, "vol_implicite"], calls.at[centre, "vol_implicite"])
            if not pd.isna(x)]
     if not ivs:
@@ -140,18 +161,24 @@ def construire(chaine: pd.DataFrame, spot: float, aujourd_hui: date) -> Butterfl
 
     # Arrondi vers l'extérieur : l'aile est au moins à la distance prévue,
     # jamais plus près — le plafond de perte ne doit pas rétrécir en douce.
-    bas = puts.index[puts.index <= spot - LARGEUR_AILES * mouvement]
-    haut = calls.index[calls.index >= spot + LARGEUR_AILES * mouvement]
+    ailes_put, ailes_call = _achetables(ch, "P"), _achetables(ch, "C")
+    cible_put, cible_call = spot - LARGEUR_AILES * mouvement, spot + LARGEUR_AILES * mouvement
+    bas = ailes_put.index[ailes_put.index <= cible_put]
+    haut = ailes_call.index[ailes_call.index >= cible_call]
     if bas.empty or haut.empty:
         raise PasDeButterfly(f"{echeance} : la chaîne ne va pas jusqu'aux ailes "
                              f"(±{LARGEUR_AILES * mouvement:.1f} points)")
     aile_put, aile_call = float(bas.max()), float(haut.min())
+    if cible_put - aile_put > ECART_AILE_MAX or aile_call - cible_call > ECART_AILE_MAX:
+        raise PasDeButterfly(f"{echeance} : cotations manquantes autour des ailes "
+                             f"({aile_put:g} et {aile_call:g} pour {cible_put:.0f} et "
+                             f"{cible_call:.0f} prévus)")
 
     jambes = (
-        _jambe(puts.loc[aile_put], "P", aile_put, +1),
+        _jambe(ailes_put.loc[aile_put], "P", aile_put, +1),
         _jambe(puts.loc[centre], "P", centre, -1),
         _jambe(calls.loc[centre], "C", centre, -1),
-        _jambe(calls.loc[aile_call], "C", aile_call, +1),
+        _jambe(ailes_call.loc[aile_call], "C", aile_call, +1),
     )
     return Butterfly(echeance, dte, spot, iv_atm, mouvement, centre, aile_put, aile_call, jambes)
 

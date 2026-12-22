@@ -179,3 +179,27 @@ de chaque barreau se calculent sur **les positions du vendeur seulement**
 compte, qui inclut désormais le prop trader et l'acheteur. Les limites de
 baisse (−8 %, −15 %) continuent de se lire sur le compte entier : elles
 protègent le fonds. Rien d'autre ne change.
+
+---
+
+## Amendement 3 — 2026-12-22, avant l'armement : des cotations manquantes ne bloquent plus, et ne déforment plus
+
+*Aucune position n'a été ouverte. Ce qui suit corrige la mise en œuvre ; la
+structure, l'échéance, la taille et les critères ne changent pas.*
+
+**Constat.** Du 27/10 au 22/12, 14 séances sur 32 ont refusé d'ouvrir (« la
+chaîne ne va pas jusqu'aux ailes »). Le code exigeait un prix d'achat *et* un
+prix de vente sur les ailes. Or nous achetons les ailes : un prix de vente
+suffit, et une aile à quelques cents n'a souvent aucun acheteur affiché. La
+même exigence aurait aussi empêché de **fermer** un barreau à 7 jours.
+
+| Élément | Règle ajoutée |
+|---|---|
+| **Aile** | Un prix de vente suffit. Sans acheteur affiché, elle est comptée revendable **zéro**, à l'ouverture comme à la fermeture. |
+| **Centre** | À **0,5 %** du cours au plus, sinon pas de barreau ce jour-là (le 28/10, le code proposait 781 pour un cours de 773). |
+| **Distance des ailes** | **10 points** au plus au-delà de la distance prévue, sinon pas de barreau (le 22/12, l'aile serait partie à 900 au lieu de 806). |
+| **Prix absents** | Le desk redemande une fois à IBKR les contrats revenus sans prix de vente. |
+
+Rejoué sur les 32 photos de 10 h 30 : **27 séances ouvrables au lieu de 18**.
+Les 5 refus restants sont de vraies cotations manquantes. La deuxième demande
+de prix n'a pas encore tourné face à IBKR.
