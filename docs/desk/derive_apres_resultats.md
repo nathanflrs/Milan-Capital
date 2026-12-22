@@ -76,3 +76,13 @@ Périodes : **2010-2019** et **2020 → 13/08/2026**.
 - Il manque des sociétés rachetées ou disparues dans les cours.
 - Le jugement de Claude n'est pas testé ici : on ne peut pas rejouer son choix sur
   des années qu'il a déjà lues.
+
+---
+
+**Amendement du 2026-12-22, avant toute mesure.** Quand l'ouverture tombe juste à
+côté du stop, le risque est minuscule et le R explose : quelques trades peuvent
+décider de la moyenne. On mesure donc aussi le **rendement net en % du montant
+investi**, qui n'a pas ce défaut. **RÉUSSI** exige désormais que les **deux**
+mesures remplissent la condition de la section 5. Le critère devient plus dur, pas
+plus facile. Pour le taux de base, « loin de tout résultat » veut dire : aucune
+séance de réaction dans les 10 séances qui précèdent et les 20 qui suivent.
