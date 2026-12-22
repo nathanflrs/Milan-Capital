@@ -173,8 +173,8 @@ def relire(contexte: dict, stress: callable, jour: date, *, client=None,
 MANDAT_PROP = """\
 Tu es le Risk Manager du fonds. Le Prop Trader (un membre Claude) propose un \
 lot d'ouvertures sur des actions du S&P 500, à l'achat ou à découvert. Le \
-code a déjà appliqué son budget : 8 positions, 8 % de la VL par position, \
-1 % de risque par trade entre l'entrée et le stop, pause à −2 % sur la \
+code a déjà appliqué son budget : 8 positions, 4 % de la VL par position, \
+0,5 % de risque par trade entre l'entrée et le stop, pause à −2 % sur la \
 séance, limites du fonds. Les quantités sont calculées. Ton travail est ce \
 que le code ne sait pas faire : juger chaque trade dans son contexte.
 

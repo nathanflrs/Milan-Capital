@@ -165,3 +165,18 @@ mesure honnête d'un LLM. Trois garde-fous ne bougent pas :
 **Mesure.** Le compte étant partagé, le résultat de chaque pod est calculé
 sur ses propres positions et exécutions, jamais sur la valeur du compte
 entier. Le point d'étape juge chaque pod séparément.
+
+---
+
+## Amendement 2 — 2026-12-22 : le Prop Trader à demi-taille (décision du CIO)
+
+*Décidé par Nathan, CIO, le 2026-12-22. Remplace la ligne « Prop trader » du
+tableau des budgets de l'amendement 1.*
+
+| Pod | Limites |
+|---|---|
+| Prop trader | 8 positions au plus · **4 %** de la valeur liquidative par position · perte maximale **0,5 %** par trade (entrée − stop) · pause du reste de la séance si le pod perd 2 % dans la journée |
+
+La règle de départ du pod a échoué sur 16 ans. Il continue à demi-taille jusqu'à
+70 titres choisis par Claude, puis s'arrête si son tri n'a pas fait ses preuves :
+raisons et critère dans `docs/desk/pods.md`, amendement 2.

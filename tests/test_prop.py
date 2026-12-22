@@ -3,11 +3,11 @@ Le prop trader, sans courtier ni appel réel à Claude.
 
 Ce qui est verrouillé ici :
 - les indicateurs (ADX, RSI, écran) sont ceux qu'on croit, sur des séries construites ;
-- le budget du CIO est appliqué par le code : S&P 500 seul, 8 positions, 8 %
-  par position, 1 % de risque, stop du bon côté et à moins de 15 %, entrée à
+- le budget du CIO est appliqué par le code : S&P 500 seul, 8 positions, 4 %
+  par position, 0,5 % de risque, stop du bon côté et à moins de 15 %, entrée à
   moins de 1 % du cours, tailles divisées par deux à −8 %, rien à −15 %,
   pause à −2 % sur la séance ;
-- un stop élargi au-delà de 1 % de risque est refusé ; sortir l'est jamais ;
+- un stop élargi au-delà de 0,5 % de risque est refusé ; sortir l'est jamais ;
 - le registre ferme au prix réel ce que le stop ou l'objectif ont exécuté chez
   le courtier, et s'arrête sur un écart inexpliqué ;
 - le résultat du jour se calcule depuis la clôture d'hier (ou l'entrée du jour) ;
@@ -84,24 +84,24 @@ MEMBRES = ["AAPL", "XOM", "JPM", "NVDA", "BRK-B"]
 COURS = {"AAPL": 200.0, "XOM": 100.0, "JPM": 250.0, "NVDA": 150.0, "BRK-B": 480.0}
 
 
-def demande(t="AAPL", sens=1, entree=None, stop=None, objectif=None, taille=8.0):
+def demande(t="AAPL", sens=1, entree=None, stop=None, objectif=None, taille=4.0):
     e = entree or COURS[t]
     return rg.Demande(t, sens, e, stop or e * (1 - 0.05 * sens), objectif or e * (1 + 0.10 * sens), taille)
 
 
 def test_quantite_la_plus_petite_des_deux_limites():
-    # Stop à 5 % : le risque de 1 % permet 10 000 / 10 = 1 000 titres, la taille de 8 %
-    # 80 000 / 200 = 400. C'est la taille qui borne.
+    # Stop à 5 % : le risque de 0,5 % permet 5 000 / 10 = 500 titres, la taille de 4 %
+    # 40 000 / 200 = 200. C'est la taille qui borne.
     (o,), refus = rg.valider([demande()], lv.Livre(), VL, VL, MEMBRES, COURS)
-    assert not refus and o.quantite == 400 and o.risque_usd == 4000
-    # Stop à 2 $ : 10 000 / 2 = 5 000 > 400 ; stop large à 12 % : 10 000 / 24 = 416 → 416 vs 400.
-    (o,), _ = rg.valider([demande(stop=176.0, taille=8)], lv.Livre(), VL, VL, MEMBRES, COURS)
-    assert o.quantite == 400
+    assert not refus and o.quantite == 200 and o.risque_usd == 2000
+    # Stop large à 12 % : 5 000 / 24 = 208, contre 200 pour la taille.
+    (o,), _ = rg.valider([demande(stop=176.0, taille=4)], lv.Livre(), VL, VL, MEMBRES, COURS)
+    assert o.quantite == 200
     (o,), _ = rg.valider([demande(stop=176.0, taille=2)], lv.Livre(), VL, VL, MEMBRES, COURS)
     assert o.quantite == 100
-    # Risque qui borne : stop à 14 % sur XOM, taille 8 % → 800 titres × 14 $ = 11 200 > 10 000.
+    # Risque qui borne : stop à 14 % sur XOM, taille 4 % → 400 titres × 14 $ = 5 600 > 5 000.
     (o,), _ = rg.valider([demande("XOM", stop=86.0)], lv.Livre(), VL, VL, MEMBRES, COURS)
-    assert o.quantite == 714 and o.risque_usd <= 0.01 * VL
+    assert o.quantite == 357 and o.risque_usd <= 0.005 * VL
 
 
 def test_vente_a_decouvert():
@@ -117,6 +117,7 @@ def test_vente_a_decouvert():
     (demande(objectif=190.0), "objectif du mauvais côté"),
     (demande(stop=160.0), "15 %"),
     (demande(taille=9.0), "taille"),
+    (demande(taille=4.5), "taille 4.5 % hors de ]0 ; 4 %]"),
     (rg.Demande("JPM", 1, 250, 240, 0, 5), "prix manquant"),
 ])
 def test_refus(d, motif):
@@ -147,7 +148,7 @@ def test_huit_positions_au_plus_et_une_par_titre():
 
 def test_limites_du_fonds():
     (o,), _ = rg.valider([demande()], lv.Livre(), 920_000, VL, MEMBRES, COURS)     # −8 %
-    assert o.quantite == int(0.08 * 920_000 * 0.5 / 200)
+    assert o.quantite == int(0.04 * 920_000 * 0.5 / 200)
     ok, motif = rg.peut_ouvrir(lv.Livre(), JOUR, 850_000, VL, 0.0)                 # −15 %
     assert not ok and "15 %" in motif
     ok, motif = rg.peut_ouvrir(lv.Livre(), JOUR, VL, VL, -20_000)                  # −2 % sur la séance
@@ -162,8 +163,18 @@ def test_ajustements():
     assert rg.valider_ajustement(p, "deplacer_stop", 199.0, 205.0, VL) is None
     assert "mauvais côté" in rg.valider_ajustement(p, "deplacer_stop", 206.0, 205.0, VL)
     big = position(q=1000, stop=195.0)
-    assert "1 %" in rg.valider_ajustement(big, "deplacer_stop", 185.0, 198.0, VL)
+    assert rg.valider_ajustement(big, "deplacer_stop", 195.5, 198.0, VL) is None       # 4 500 $
+    assert "> 0,5 %" in rg.valider_ajustement(big, "deplacer_stop", 194.0, 198.0, VL)   # 6 000 $
     assert "mauvais côté" in rg.valider_ajustement(p, "deplacer_objectif", 201.0, 205.0, VL)
+
+
+def test_les_consignes_disent_les_limites_du_code():
+    # L'agent qui lirait « 0 % » ou l'ancien 8 % proposerait des trades tous refusés.
+    taille, risque = rg.en_pct(rg.TAILLE_MAX), rg.en_pct(rg.RISQUE_MAX)
+    assert (taille, risque) == ("4 %", "0,5 %")
+    assert f"- {taille} de la valeur liquidative" in tr.MANDAT and f": {risque} de la VL au plus" in tr.MANDAT
+    assert f"{taille} de la VL par position" in rm.MANDAT_PROP and f"{risque} de risque par trade" in rm.MANDAT_PROP
+    assert "(4 au plus)" in tr.TradeProp.model_fields["taille_pct_vl"].description
 
 
 def test_exposition():

@@ -6,8 +6,8 @@ Claude propose ; ce module dispose. Aucune proposition ne part sans y être
 passée, et la quantité est toujours calculée ici, jamais par Claude :
 
     quantité = la plus petite de
-        risque permis (1 % de la VL) ÷ |entrée − stop|
-        taille demandée (≤ 8 % de la VL) ÷ entrée
+        risque permis (0,5 % de la VL) ÷ |entrée − stop|
+        taille demandée (≤ 4 % de la VL) ÷ entrée
     × 1/2 si le fonds est à −8 % de son plus haut.
 
 Logique pure : pas de courtier, pas d'appel à Claude.
@@ -22,11 +22,18 @@ from src.options import risque as rq
 from src.prop.livre import Livre, Position
 
 MAX_POSITIONS = 8
-TAILLE_MAX = 0.08
-RISQUE_MAX = 0.01
+# Divisés par deux le 2026-12-22 (docs/desk/pods.md, amendement 2) : la règle de
+# départ a échoué sur 16 ans, reste à juger le tri de Claude.
+TAILLE_MAX = 0.04
+RISQUE_MAX = 0.005
 PAUSE_JOUR = 0.02
 STOP_MAX = 0.15
 ECART_ENTREE_MAX = 0.01
+
+
+def en_pct(x: float) -> str:
+    """0.005 → « 0,5 % » : un arrondi à l'unité afficherait 0 %."""
+    return f"{x * 100:g} %".replace(".", ",")
 
 
 @dataclass(frozen=True)
@@ -106,7 +113,7 @@ def valider(demandes: Sequence[Demande], livre: Livre, vl: float, plus_haut: flo
         elif abs(d.entree - d.stop) / d.entree > STOP_MAX:
             motif = "stop à plus de 15 % de l'entrée"
         elif not 0 < d.taille_pct <= TAILLE_MAX * 100:
-            motif = f"taille {d.taille_pct:g} % hors de ]0 ; 8 %]"
+            motif = f"taille {d.taille_pct:g} % hors de ]0 ; {en_pct(TAILLE_MAX)}]"
         elif len(acceptes) >= places:
             motif = f"plus de place : {MAX_POSITIONS} positions au plus"
         if motif:
@@ -140,7 +147,7 @@ def valider_ajustement(p: Position, action: str, prix: float, cours: Optional[fl
             return f"stop {prix:g} du mauvais côté du cours {cours:g}"
         risque = p.sens * p.quantite * (p.entree - prix)
         if risque > RISQUE_MAX * vl:
-            return f"le stop élargi porterait le risque à {risque:,.0f} $ (> 1 % de la VL)"
+            return f"le stop élargi porterait le risque à {risque:,.0f} $ (> {en_pct(RISQUE_MAX)} de la VL)"
         return None
     if p.sens * (prix - cours) <= 0:
         return f"objectif {prix:g} du mauvais côté du cours {cours:g}"

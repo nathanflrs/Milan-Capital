@@ -43,8 +43,8 @@ la position en continu, entre deux passages, même si le serveur tombe.
 |---|---|
 | Titres autorisés | Membres du S&P 500 du jour ; jamais un ETF (interdit au compte) |
 | Positions ouvertes | 8 au plus |
-| Taille d'une position | 8 % de la valeur liquidative au plus |
-| Risque d'un trade | (entrée − stop) × quantité ≤ **1 %** de la valeur liquidative |
+| Taille d'une position | 8 % de la valeur liquidative au plus (**4 %** depuis l'amendement 2, plus bas) |
+| Risque d'un trade | (entrée − stop) × quantité ≤ **1 %** de la valeur liquidative (**0,5 %** depuis l'amendement 2) |
 | Stop | Obligatoire, du bon côté du prix, à moins de 15 % de l'entrée |
 | Prix d'entrée | Ordre limite à moins de 1 % du dernier cours |
 | Journée | Si le pod perd 2 % de la valeur liquidative dans la séance : plus d'ouverture jusqu'au lendemain (les sorties restent permises) |
@@ -186,3 +186,39 @@ notification part sur le téléphone du CIO dès que le mois atteint 15 $.
 seule aurait fait : acheter (ou vendre) chaque candidat au même budget. Au
 point d'étape, on saura si le jugement de Claude ajoute quelque chose à la
 règle gratuite. S'il n'ajoute rien, le pod passe en code seul.
+
+---
+
+## Amendement 2 — 2026-12-22 : le Prop Trader à demi-taille, jusqu'à 70 choix
+
+*Décidé par Nathan le 2026-12-22, après le test de la règle de départ sur 16 ans
+(`docs/desk/derive_apres_resultats.md`).*
+
+**Pourquoi.** Suivre seule la réaction aux résultats ne rapporte rien :
++0,04 % par trade, frais déduits [−0,11 ; +0,18], et −0,16 % depuis 2020. Ce qui
+reste à juger est le tri de Claude : +0,03 R sur les 21 titres choisis, −0,46 R sur
+les 36 refusés, écart pas encore prouvé [−0,10 ; +1,11].
+
+| | Avant | Maintenant |
+|---|---|---|
+| Taille d'une position | 8 % de la valeur liquidative | **4 %** |
+| Risque d'un trade, et d'un stop déplacé | 1 % | **0,5 %** |
+| Positions, pause à −2 %, stop à moins de 15 %, limites du fonds | | Inchangés |
+
+Le résultat se mesure en R, donc la demi-taille apprend autant. Les positions déjà
+ouvertes gardent leur quantité.
+
+**Le critère, écrit avant.** Au 70ᵉ titre choisi par Claude dans
+`logs/prop/regle_seule.csv` (21 au 2026-12-22), avec la mesure du bilan du
+22 décembre (mêmes prix d'entrée, stops et objectifs pour les choisis et les
+refusés, frais déduits, intervalle à 95 % regroupé par titre) :
+
+- **Le tri fait ses preuves** si les choisis gagnent en moyenne, si l'écart avec
+  les refusés a un intervalle strictement au-dessus de zéro, et si cet écart est
+  positif sur les seuls choix postérieurs au 22 décembre. Le CIO peut alors
+  rétablir la taille.
+- **Sinon, le pod s'arrête.**
+
+Pas de conclusion avant, dans un sens ou dans l'autre. Limite connue : Claude lit ce
+document à chaque passage ; ses choix à partir du 23 décembre sont faits en
+connaissant ce résultat.
