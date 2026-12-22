@@ -27,6 +27,7 @@ import pytest
 
 from src.equipe import risk_manager as rm
 from src.prop import calendrier as cal
+from src.prop import controle_prix as cp
 from src.prop import indicateurs as ind
 from src.prop import livre as lv
 from src.prop import ordres as od
@@ -389,3 +390,144 @@ def test_rien_ne_part_sans_les_deux_verrous():
     assert od.mode_autorise({"EXECUTION_ENABLED": "true", "DESK_ENABLED": "true"}) == "simulation"
     assert od.mode_autorise({"PROP_ENABLED": "true", "EXECUTION_ENABLED": "true"}) == "reel"
     assert od.symbole_ibkr("BRK-B") == "BRK B"
+
+
+# ── Calendrier de secours (panne de Nasdaq du 17/12/2026) ───────────────────
+
+def nasdaq_muet(url):
+    raise TimeoutError("timed out")
+
+
+def test_yahoo_prend_le_relais_de_nasdaq(tmp_path):
+    lignes = [{"symbol": "BRK.B", "time": "time-after-hours", "name": "Berkshire", "source": "yahoo"}]
+    appels = []
+    secours = lambda jour: appels.append(jour) or lignes
+    lire = lambda: cal.resultats(date(2026, 10, 23), MEMBRES, telecharger=nasdaq_muet,
+                                 dossier=tmp_path, secours=secours)
+    (r,) = lire()
+    assert r["ticker"] == "BRK-B" and r["moment"] == "apres_cloture"
+    assert lire() == [r] and len(appels) == 1                       # relu du cache
+    with pytest.raises(RuntimeError, match="Nasdaq.*Yahoo"):
+        cal.resultats(date(2026, 10, 22), MEMBRES, telecharger=nasdaq_muet, dossier=tmp_path,
+                      secours=nasdaq_muet)
+
+
+def test_le_moment_de_publication_chez_yahoo():
+    t = lambda h, m=0: pd.Timestamp(2026, 12, 17, h, m, tz="America/New_York")
+    assert cal._moment_yahoo("BMO", t(12)) == "time-pre-market"
+    assert cal._moment_yahoo("AMC", t(12)) == "time-after-hours"
+    assert cal._moment_yahoo("TAS", t(6, 41)) == "time-pre-market"
+    assert cal._moment_yahoo("TAS", t(16, 1)) == "time-after-hours"
+    assert cal._moment_yahoo("TAS", t(12)) == cal._moment_yahoo("TNS", t(5)) == "time-not-supplied"
+
+
+def test_nasdaq_muet_n_est_pas_rappele_a_chaque_question(monkeypatch):
+    """13 questions × 25 s : l'ouverture de 9 h 45 finissait à 9 h 51."""
+    appels = []
+
+    def ouvrir(*a, **k):
+        appels.append(1)
+        raise TimeoutError("timed out")
+    monkeypatch.setattr(cal.urllib.request, "urlopen", ouvrir)
+    monkeypatch.setattr(cal, "_muet_jusqu_a", 0.0)
+    for _ in range(3):
+        with pytest.raises((TimeoutError, ConnectionError)):
+            cal._telecharger("https://exemple.test")
+    assert len(appels) == 1
+
+
+# ── Déplacer un stop (FIS, 9 au 11/11/2026) ─────────────────────────────────
+
+class IBOrdres:
+    """Courtier factice : `refuse` dit quels stops IBKR rejette."""
+
+    def __init__(self, refuse=lambda stop: False, annulable=True):
+        self.trades, self.refuse, self.annulable = [], refuse, annulable
+
+    def placeOrder(self, contrat, ordre):
+        rejete = self.refuse(getattr(ordre, "auxPrice", 0.0)) and ordre.orderType == "STP"
+        t = NS(contract=contrat, order=ordre, orderStatus=NS(status="Cancelled" if rejete else "Submitted"))
+        t.isDone = lambda: t.orderStatus.status in ("Cancelled", "Filled")
+        self.trades.append(t)
+        return t
+
+    def cancelOrder(self, ordre):
+        for t in self.trades:
+            if t.order is ordre and self.annulable:
+                t.orderStatus.status = "Cancelled"
+
+    def openTrades(self):
+        return [t for t in self.trades if not t.isDone()]
+
+    def reqAllOpenOrders(self):
+        pass
+
+    def sleep(self, s):
+        pass
+
+    def actifs(self):
+        return sorted((t.order.orderRef.split(":")[2], t.order.action, t.order.totalQuantity,
+                       t.order.auxPrice if t.order.orderType == "STP" else t.order.lmtPrice)
+                      for t in self.openTrades())
+
+
+def protege(**kw):
+    ib = IBOrdres(**kw)
+    od.proteger(ib, NS(symbol="FIS"), "a", -1, 2105, 32.5, 25.0, journal=None)
+    return ib
+
+
+def test_deplacer_un_stop_pose_une_paire_neuve():
+    ib = protege()
+    assert od.deplacer(ib, "a", "stop", 31.0, journal=None)
+    assert ib.actifs() == [("objectif", "BUY", 2105, 25.0), ("stop", "BUY", 2105, 31.0)]
+
+
+def test_un_deplacement_refuse_repose_l_ancien_niveau_et_le_dit():
+    ib = protege(refuse=lambda stop: stop == 31.0)
+    assert not od.deplacer(ib, "a", "stop", 31.0, journal=None)
+    assert ib.actifs() == [("objectif", "BUY", 2105, 25.0), ("stop", "BUY", 2105, 32.5)]
+
+
+def test_un_ordre_non_annule_n_est_jamais_double():
+    ib = protege(annulable=False)
+    assert not od.deplacer(ib, "a", "stop", 31.0, journal=None)
+    assert len(ib.actifs()) == 2
+
+
+def test_position_sans_protection_crie():
+    ib = protege()
+    ib.refuse = lambda stop: True
+    with pytest.raises(od.SansProtection, match="FIS"):
+        od.deplacer(ib, "a", "stop", 31.0, journal=None)
+
+
+# ── Contrôle des prix d'exécution ───────────────────────────────────────────
+
+BARRES = pd.DataFrame({"High": [67.8, 68.6, 66.6], "Low": [64.9, 65.3, 61.26], "Close": [66.0, 65.5, 62.88]},
+                      index=pd.to_datetime(["2026-12-17", "2026-12-18", "2026-12-21"]))
+
+
+def trade(sortie, motif="objectif", entree=65.53, ferme="2026-12-21"):
+    return lv.Trade("a", "LEN", -1, 100, entree, sortie, "2026-12-18", ferme, motif, 357, 1.0)
+
+
+def test_un_prix_qui_n_a_pas_existe_est_compte_a_la_cloture():
+    c = cp.controler(trade(59.0), BARRES)                 # plus bas réel : 61,26
+    assert not c.sortie_possible and c.entree_possible and c.sortie_retenue == 62.88
+    assert c.resultat_courtier == 652.0 and c.resultat_corrige == pytest.approx(264.0)
+    c = cp.controler(trade(62.0), BARRES)
+    assert c.sortie_possible and c.resultat_corrige == c.resultat_courtier
+
+
+def test_un_stop_constate_le_lendemain_est_juge_sur_les_deux_seances():
+    assert cp.controler(trade(68.0, "stop"), BARRES).sortie_possible          # touché le 18
+    assert not cp.controler(trade(68.0, "sortie"), BARRES).sortie_possible    # sortie du 21 même
+    assert not cp.controler(trade(67.7, entree=70.0), BARRES).entree_possible
+
+
+def test_controle_attend_la_barre_et_ne_se_repete_pas(tmp_path):
+    f, livre = tmp_path / "c.csv", lv.Livre(trades=[trade(59.0), trade(62.0, ferme="2026-12-22")])
+    assert [c.ferme_le for c in cp.passer(livre, {"LEN": BARRES}, f)] == ["2026-12-21"]
+    assert cp.passer(livre, {"LEN": BARRES}, f) == [] and cp.passer(livre, {}, f) == []
+    assert cp.bilan(f) == (652.0, 264.0, 1, 1)

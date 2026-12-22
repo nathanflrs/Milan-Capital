@@ -1,7 +1,7 @@
 # Core data & ML
 pandas>=2.0
 numpy>=1.26
-yfinance>=0.2
+yfinance>=1.5
 scikit-learn>=1.4
 
 # Broker

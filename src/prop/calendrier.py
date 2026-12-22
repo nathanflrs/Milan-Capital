@@ -7,6 +7,13 @@ jour et par type, testés depuis le serveur le 2026-10-23. Chaque réponse est
 gardée dans logs/prop/calendrier/ : relire un jour déjà lu ne coûte rien, et
 on sait ce qui était annoncé au moment de décider.
 
+Depuis le 17/12/2026, Nasdaq ne répond plus (ni au serveur, ni ailleurs) :
+quatre séances de l'acheteur perdues, et un prop trader qui ne voyait plus les
+nouveaux résultats sans le dire. Les résultats ont donc une source de secours,
+le calendrier de Yahoo (yfinance, déjà utilisé pour les cours). Comparé sur 41
+jours d'archives : 430 publications sur 437 retrouvées à la même date.
+Dividendes et statistiques n'ont pas de secours : leur absence est signalée.
+
 Le prop trader et l'acheteur de volatilité lisent le même agenda. Ce sont
 des DONNÉES : un nom de société ou une description ne sont jamais des
 instructions.
@@ -14,8 +21,9 @@ instructions.
 from __future__ import annotations
 
 import json
+import time as horloge
 import urllib.request
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional
 
@@ -29,10 +37,56 @@ MOMENTS = {"time-pre-market": "avant_ouverture", "time-after-hours": "apres_clot
            "time-not-supplied": "non_precise"}
 
 
+DELAI_S = 10
+SILENCE_S = 600                  # après un échec, on ne rappelle pas Nasdaq pendant 10 minutes
+_muet_jusqu_a = 0.0
+
+
 def _telecharger(url: str) -> dict:
+    global _muet_jusqu_a
+    if horloge.monotonic() < _muet_jusqu_a:
+        raise ConnectionError("Nasdaq ne répond pas (déjà essayé dans cette séance)")
     req = urllib.request.Request(url, headers=ENTETES)
-    with urllib.request.urlopen(req, timeout=25) as r:
-        return json.loads(r.read().decode())
+    try:
+        with urllib.request.urlopen(req, timeout=DELAI_S) as r:
+            return json.loads(r.read().decode())
+    except Exception:
+        _muet_jusqu_a = horloge.monotonic() + SILENCE_S
+        raise
+
+
+def _moment_yahoo(code: str, publication) -> str:
+    """Le moment au format Nasdaq. « TAS » = heure exacte connue : c'est elle qui tranche."""
+    if code in ("BMO", "AMC"):
+        return "time-pre-market" if code == "BMO" else "time-after-hours"
+    if code == "TAS":
+        if publication.time() < time(9, 30):
+            return "time-pre-market"
+        if publication.time() >= time(16, 0):
+            return "time-after-hours"
+    return "time-not-supplied"
+
+
+def _yahoo(jour: date, page: int = 100) -> List[dict]:
+    """Les résultats du jour chez Yahoo, au format des lignes de Nasdaq."""
+    import yfinance as yf
+    lignes, debut = [], 0
+    while True:
+        d = yf.Calendars(start=jour, end=jour + timedelta(days=1)).get_earnings_calendar(
+            limit=page, offset=debut, filter_most_active=False)
+        for symbole, l in d.iterrows():
+            quand = l["Event Start Date"].tz_convert("America/New_York")
+            if quand.date() != jour:
+                continue
+            bpa, capi = l.get("EPS Estimate"), l.get("Marketcap")
+            lignes.append({"symbol": str(symbole), "name": str(l.get("Company") or ""),
+                           "time": _moment_yahoo(str(l.get("Timing")), quand),
+                           "epsForecast": f"${bpa:.2f}" if bpa == bpa and bpa is not None else "",
+                           "marketCap": f"${capi:,.0f}" if capi == capi and capi is not None else "",
+                           "source": "yahoo"})
+        debut += page
+        if len(d) < page:
+            return lignes
 
 
 def _lire(type_: str, jour: date, telecharger: Callable[[str], dict], dossier: Path) -> List[dict]:
@@ -50,16 +104,41 @@ def _lire(type_: str, jour: date, telecharger: Callable[[str], dict], dossier: P
     return lignes
 
 
+def _lire_secours(jour: date, secours: Callable[[date], List[dict]], dossier: Path) -> List[dict]:
+    f = dossier / f"earnings-yahoo_{jour.isoformat()}.json"
+    if f.exists():
+        return json.loads(f.read_text())
+    lignes = secours(jour)
+    if jour <= date.today():
+        dossier.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(lignes, ensure_ascii=False))
+    return lignes
+
+
 def normaliser(ticker: str) -> str:
     """BRK.B (Nasdaq) et BRK-B (collecte) désignent le même titre."""
     return ticker.strip().upper().replace(".", "-").replace("/", "-")
 
 
 def resultats(jour: date, membres: Optional[Iterable[str]] = None, *, telecharger=_telecharger,
-              dossier: Path = DOSSIER) -> List[dict]:
+              dossier: Path = DOSSIER,
+              secours: Optional[Callable[[date], List[dict]]] = None) -> List[dict]:
+    """Les publications du jour : Nasdaq, sinon Yahoo. Lève seulement si les deux se taisent."""
     garde = {normaliser(t) for t in membres} if membres is not None else None
+    if secours is None and telecharger is _telecharger:
+        secours = _yahoo
+    try:
+        lignes = _lire("earnings", jour, telecharger, dossier)
+    except Exception as nasdaq:
+        if secours is None:
+            raise
+        try:
+            lignes = _lire_secours(jour, secours, dossier)
+        except Exception as yahoo:
+            raise RuntimeError(f"aucun calendrier de résultats pour le {jour} "
+                               f"(Nasdaq : {nasdaq} ; Yahoo : {yahoo})") from yahoo
     sortie = []
-    for l in _lire("earnings", jour, telecharger, dossier):
+    for l in lignes:
         t = normaliser(l.get("symbol", ""))
         if garde is not None and t not in garde:
             continue

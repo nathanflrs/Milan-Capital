@@ -142,7 +142,7 @@ def seance(moment: str, jour: Optional[date] = None, livre_chemin: Path = lv.LIV
             dire(f"Écart avec le courtier : {'; '.join(ecarts)}. Acheteur gelé : aucun straddle tant "
                  f"que ce n'est pas réglé. Les ordres déjà posés chez IBKR restent actifs. À faire : demande à Claude de rapprocher le registre.", "critical")
             return 1
-        from src.notify.interventions import resoudre
+        from src.notify.interventions import demander, resoudre
         resoudre("acheteur-ecart")
         achetes = vendus = examines = 0
         lignes: List[str] = []
@@ -184,8 +184,16 @@ def seance(moment: str, jour: Optional[date] = None, livre_chemin: Path = lv.LIV
             facteur = 0.5 if etat == "reduire" else 1.0
             vue = load_market_view()
             eligibles = st.univers(ind.ecran(vue.ohlcv, vue.members))
-            resultats = cal.resultats(jour, eligibles) + \
-                cal.resultats(st.prochain_jour_ouvre(jour), eligibles)
+            try:
+                resultats = cal.resultats(jour, eligibles) + \
+                    cal.resultats(st.prochain_jour_ouvre(jour), eligibles)
+            except Exception as e:
+                texte = f"Aucun achat ce soir : {e}. Les reventes ne sont pas touchées."
+                dire(texte, "warning")
+                demander("acheteur-calendrier", f"Action requise · Acheteur — {ROLE}", texte)
+                _noter(jour, moment, mode, vl, 0, 0, 0, livre.engage_usd())
+                return 1
+            resoudre("acheteur-calendrier")
             tenus = {s.ticker for s in livre.straddles}
             for cand in st.candidats(resultats, jour, eligibles):
                 t = cand["ticker"]
@@ -219,7 +227,10 @@ def seance(moment: str, jour: Optional[date] = None, livre_chemin: Path = lv.LIV
                     continue
                 n = st.lots(achat_affiche * 100, vl, livre.engage_usd(), facteur)
                 if n < 1:
-                    dire(f"{t} : achat mérité ({avis.motif}) mais budget de prime épuisé.", "warning")
+                    dire(f"{t} : achat mérité ({avis.motif}) mais hors budget — un straddle coûte "
+                         f"{achat_affiche * 100:,.0f} $, plafond {st.PRIME_MAX * vl * facteur:,.0f} $ par "
+                         f"titre et {st.ENGAGE_MAX * vl * facteur:,.0f} $ au total "
+                         f"({livre.engage_usd():,.0f} $ déjà engagés).", "warning")
                     continue
                 contrat = ex.contrat_butterfly(ib, echeance, [("C", strike, "BUY"), ("P", strike, "BUY")],
                                                symbole)

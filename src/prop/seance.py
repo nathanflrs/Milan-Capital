@@ -181,6 +181,7 @@ def passage(moment: str, jour: Optional[date] = None, livre_chemin: Path = lv.LI
         if moment == "cloture":
             sauver()
             noter_journee(jour, vl, livre, resultat_jour, mode)
+            _controler_prix(livre, vue.ohlcv, dire)
             dire(f"Clôture : {len(livre.positions)} position(s), résultat du jour "
                  f"{resultat_jour:+,.0f} $, {len(rap.fermes)} sortie(s) chez le courtier.")
             return 0
@@ -195,6 +196,14 @@ def passage(moment: str, jour: Optional[date] = None, livre_chemin: Path = lv.LI
 
         # 3. Le code présélectionne et prépare le dossier ; Claude juge en un appel.
         agenda = cal.agenda(jour, membres)
+        if agenda["erreurs"]:
+            # Sans les résultats récents, le pod ne voit aucun candidat : le silence
+            # se lirait « rien à faire » (18 au 22/12/2026). On le dit.
+            aveugle = any(e.startswith("resultats_recents") for e in agenda["erreurs"])
+            dire(f"Calendrier incomplet, {len(agenda['erreurs'])} source(s) muette(s) : "
+                 f"{agenda['erreurs'][0]}"
+                 + (". Les résultats récents manquent : des candidats peuvent être absents." if aveugle else "."),
+                 "critical" if aveugle else "warning")
         table = ind.ecran(vue.ohlcv, vue.members)
         ce_matin = [t for t in tr.a_coter_ce_matin(agenda, jour) if t in vue.ohlcv][:15]
         cours = {**cours_pos, **od.cours(ib, ce_matin)}
@@ -251,11 +260,17 @@ def passage(moment: str, jour: Optional[date] = None, livre_chemin: Path = lv.LI
                     dire(f"{p.ticker} : sortie {s.statut}, {p.quantite} titres reprotégés.", "warning")
             else:
                 quoi = "stop" if a.action == "deplacer_stop" else "objectif"
-                if od.deplacer(ib, p.id, quoi, a.nouveau_prix):
+                try:
+                    deplace = od.deplacer(ib, p.id, quoi, a.nouveau_prix)
+                except od.SansProtection as e:
+                    dire(f"POSITION SANS STOP — {e}. À faire tout de suite : poser le stop à la main "
+                         f"dans IBKR ({p.quantite} {p.ticker}, stop {p.stop:g}).", "critical")
+                    continue
+                if deplace:
                     setattr(p, quoi, round(a.nouveau_prix, 2))
                     dire(f"{p.ticker} : {quoi} déplacé à {a.nouveau_prix:g}. {a.raison[:140]}")
                 else:
-                    dire(f"{p.ticker} : {quoi} introuvable chez IBKR, non déplacé.", "critical")
+                    dire(f"{p.ticker} : {quoi} non déplacé, IBKR garde l'ancien niveau ({getattr(p, quoi):g}).", "critical")
 
         # 5. Ouvertures : budget du code, relecture, exécution.
         demandes = tr.demandes(plan)
@@ -296,6 +311,28 @@ def passage(moment: str, jour: Optional[date] = None, livre_chemin: Path = lv.LI
         raise
     finally:
         ib.disconnect()
+
+
+def _controler_prix(livre: lv.Livre, ohlcv: Dict, dire) -> None:
+    """Signale les exécutions à des prix qui n'ont pas existé. Ne bloque jamais la clôture."""
+    from src.prop import controle_prix as cp
+    try:
+        nouveaux = cp.passer(livre, ohlcv)
+        for c in nouveaux:
+            if not c.sortie_possible:
+                dire(f"{c.ticker} : sorti à {c.sortie:g} selon le compte paper, mais le titre a coté "
+                     f"entre {c.bas:g} et {c.haut:g}. Résultat {c.resultat_courtier:+,.0f} $ affiché, "
+                     f"{c.resultat_corrige:+,.0f} $ à la clôture.", "warning", "Middle Office")
+            if not c.entree_possible:
+                dire(f"{c.ticker} : entrée à {c.entree:g} hors des cours du jour.", "warning",
+                     "Middle Office")
+        if nouveaux:
+            courtier, corrige, n, faux = cp.bilan()
+            dire(f"Contrôle des prix : {n} trades fermés, {faux} à un prix impossible. Résultat réalisé "
+                 f"{courtier:+,.0f} $ selon le courtier, {corrige:+,.0f} $ corrigé.",
+                 "warning" if faux else "info", "Middle Office")
+    except Exception as e:
+        dire(f"Contrôle des prix impossible : {e}", "warning", "Middle Office")
 
 
 def _relecture(acceptes, livre, table, membres, agenda, cours, vl, jour) -> dict:

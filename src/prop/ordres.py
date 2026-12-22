@@ -37,6 +37,8 @@ JOURNAL = Path("logs/prop/ordres.csv")
 DELAI_ENTREE_S = 180
 DELAI_SORTIE_S = 60
 TRAVERSEE = 0.005
+ACTIFS = ("ApiPending", "PendingSubmit", "PreSubmitted", "Submitted")
+ANNULES = ("Cancelled", "ApiCancelled")
 
 
 def mode_autorise(env=None) -> str:
@@ -165,21 +167,37 @@ def retirer_protection(ib, id_: str) -> int:
     return len(trades)
 
 
+class SansProtection(RuntimeError):
+    """Une position réelle n'a plus ni stop ni objectif chez le courtier."""
+
+
 def deplacer(ib, id_: str, quoi: str, prix: float, *, journal: Optional[Path] = JOURNAL) -> bool:
-    """Modifie le stop ('stop') ou l'objectif ('objectif') déjà posé chez IBKR."""
-    t = protection(ib, id_).get(quoi)
-    if t is None:
+    """Déplace le stop ('stop') ou l'objectif ('objectif') : retire la paire, en pose une neuve.
+
+    Modifier un ordre d'un groupe OCA ne marche pas : les trois stops de FIS
+    « déplacés » du 9 au 11/11/2026 sont revenus « Cancelled », l'ancien niveau
+    est resté chez IBKR, et le registre affichait le nouveau. On rend donc True
+    seulement si le courtier confirme la nouvelle paire ; sinon l'ancienne est
+    reposée. SansProtection si même elle est refusée.
+    """
+    avant = protection(ib, id_)
+    if quoi not in ("stop", "objectif") or not {"stop", "objectif"} <= set(avant):
         return False
-    if quoi == "stop":
-        t.order.auxPrice = cent(prix)
-    else:
-        t.order.lmtPrice = cent(prix)
-    ib.placeOrder(t.contract, t.order)                # même ordre : modification
-    ib.sleep(2)
-    if journal:
-        ex.journaliser(Resultat(MODE_REEL, f"{t.contract.symbol} {quoi} déplacé", 0, "modifie",
-                                prix_limites=[cent(prix)], detail=t.orderStatus.status), journal)
-    return True
+    s, o = avant["stop"], avant["objectif"]
+    sens = 1 if s.order.action == "SELL" else -1
+    quantite = int(s.order.totalQuantity)
+    ancien = {"stop": float(s.order.auxPrice), "objectif": float(o.order.lmtPrice)}
+    retirer_protection(ib, id_)
+    # Encore actifs (annulation refusée) ou exécutés entre-temps : ne rien ajouter.
+    if any(t.orderStatus.status not in ANNULES for t in (s, o)):
+        return False
+    for niveaux, reussi in (({**ancien, quoi: prix}, True), (ancien, False)):
+        paire = proteger(ib, s.contract, id_, sens, quantite, niveaux["stop"], niveaux["objectif"],
+                         journal=journal)
+        if all(t.orderStatus.status in ACTIFS for t in paire):
+            return reussi
+        retirer_protection(ib, id_)
+    raise SansProtection(f"{s.contract.symbol} : IBKR refuse le stop et l'objectif")
 
 
 def sortir(ib, contrat, id_: str, sens: int, quantite: int, dernier: float, *,
