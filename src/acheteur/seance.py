@@ -114,8 +114,9 @@ def _straddle(ib, symbole: str, echeance: str, strike: float):
 
 
 def seance(moment: str, jour: Optional[date] = None, livre_chemin: Path = lv.LIVRE) -> int:
-    from ib_insync import IB, Stock
+    from ib_insync import Stock
 
+    from src.broker.connexion import connecter
     from src.equipe.socle import NEW_YORK, notifier_telephone, slug
     from src.market.view import load_market_view
     from src.prop import calendrier as cal
@@ -129,10 +130,7 @@ def seance(moment: str, jour: Optional[date] = None, livre_chemin: Path = lv.LIV
     mode = mode_autorise()
     dire = lambda texte, g="info": _publier(texte, moment, mode, g)
 
-    ib = IB()
-    ib.RequestTimeout = 120
-    ib.connect(os.getenv("IBKR_HOST", "127.0.0.1"), int(os.getenv("IBKR_PORT", "4002")),
-               clientId=CLIENT_ID)
+    ib = connecter(CLIENT_ID, dire=lambda texte: dire(texte, "warning"))
     try:
         ib.reqMarketDataType(int(os.getenv("OPTIONS_MARKET_DATA_TYPE", "3")))
         vl = next(float(v.value) for v in ib.accountSummary() if v.tag == "NetLiquidation")

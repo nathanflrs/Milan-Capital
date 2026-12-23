@@ -242,7 +242,7 @@ def collecter_symbole(ib, symbole: str, aujourd_hui: date,
 
 def run(symboles: Sequence[str] = ("SPY", "XSP"), sortie: Path = SORTIE,
         aujourd_hui: Optional[date] = None) -> int:
-    from ib_insync import IB
+    from src.broker.connexion import connecter
 
     aujourd_hui = aujourd_hui or date.today()
     # ib_insync journalise chaque contrat inexistant (erreur 200) et chaque
@@ -250,10 +250,7 @@ def run(symboles: Sequence[str] = ("SPY", "XSP"), sortie: Path = SORTIE,
     # passage, qui noieraient le journal. Ce qui manque est déjà chiffré dans
     # journal.csv.
     logging.getLogger("ib_insync").setLevel(logging.CRITICAL)
-    ib = IB()
-    ib.RequestTimeout = 120
-    ib.connect(os.getenv("IBKR_HOST", "127.0.0.1"), int(os.getenv("IBKR_PORT", "4002")),
-               clientId=CLIENT_ID, readonly=True)
+    ib = connecter(CLIENT_ID, readonly=True)
     # 3 = différé, qui bascule de lui-même en direct si un abonnement existe.
     ib.reqMarketDataType(int(os.getenv("OPTIONS_MARKET_DATA_TYPE", "3")))
     echecs = 0

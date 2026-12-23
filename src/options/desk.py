@@ -152,8 +152,7 @@ def _relecture(ib, ouvrir, livre, chaine, spot: float, vl: float, aujourd_hui: d
 
 def seance(moment: str, aujourd_hui: Optional[date] = None,
            livre_chemin: Path = rg.LIVRE) -> int:
-    from ib_insync import IB
-
+    from src.broker.connexion import connecter
     from src.options.collect import choisir_echeances, collecter_symbole
 
     logging.getLogger("ib_insync").setLevel(logging.CRITICAL)
@@ -162,10 +161,7 @@ def seance(moment: str, aujourd_hui: Optional[date] = None,
     dire = lambda role, texte, g="info": _publier(role, texte, moment, mode, g)
     dire(dc.MO, f"Séance de {moment}, mode {mode}.")
 
-    ib = IB()
-    ib.RequestTimeout = 120
-    ib.connect(os.getenv("IBKR_HOST", "127.0.0.1"), int(os.getenv("IBKR_PORT", "4002")),
-               clientId=CLIENT_ID)
+    ib = connecter(CLIENT_ID, dire=lambda texte: dire(dc.MO, texte, "warning"))
     try:
         ib.reqMarketDataType(int(os.getenv("OPTIONS_MARKET_DATA_TYPE", "3")))
         vl = _valeur_liquidative(ib)

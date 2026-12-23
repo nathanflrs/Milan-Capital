@@ -125,8 +125,7 @@ def _valeur_liquidative(ib) -> float:
 
 
 def passage(moment: str, jour: Optional[date] = None, livre_chemin: Path = lv.LIVRE) -> int:
-    from ib_insync import IB
-
+    from src.broker.connexion import connecter
     from src.market.view import load_market_view
     from src.prop import calendrier as cal
     from src.prop import indicateurs as ind
@@ -138,10 +137,7 @@ def passage(moment: str, jour: Optional[date] = None, livre_chemin: Path = lv.LI
     dire = lambda texte, g="info", role=ROLE: _publier(texte, moment, mode, g, role)
     resume = {"cout": 0.0}
 
-    ib = IB()
-    ib.RequestTimeout = 120
-    ib.connect(os.getenv("IBKR_HOST", "127.0.0.1"), int(os.getenv("IBKR_PORT", "4002")),
-               clientId=CLIENT_ID)
+    ib = connecter(CLIENT_ID, dire=lambda texte: dire(texte, "warning"))
     try:
         vl = _valeur_liquidative(ib)
         livre = lv.charger(livre_chemin)

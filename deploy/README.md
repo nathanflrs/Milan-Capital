@@ -280,6 +280,12 @@ tail -5 /opt/milan/logs/desk/ordres.csv         # ordres simulés ou réels
 `EXECUTION_ENABLED=true`. Refermer l'un des deux suffit à le remettre en
 simulation, sans toucher au reste du système.
 
+**Quand la passerelle est figée**, chaque séance réessaie toutes les 30 secondes
+pendant 15 minutes (`src/broker/connexion.py`), le temps que le chien de garde la
+relance. Au-delà, elle échoue et l'alerte part. Une panne qui commence juste après
+un contrôle du chien de garde peut durer plus de 20 minutes : ce cas-là n'est pas
+rattrapé.
+
 Les deux autres pods (`docs/desk/pods.md`) suivent le même principe, chacun
 avec son verrou : `PROP_ENABLED` pour le prop trader (9 h 45, 12 h 30,
 clôture des comptes à 16 h 10), `ACHETEUR_ENABLED` pour l'acheteur de

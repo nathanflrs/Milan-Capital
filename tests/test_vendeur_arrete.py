@@ -19,6 +19,7 @@ class FauxIB:
     def disconnect(self): pass
     def reqMarketDataType(self, *a): pass
     def positions(self): return []
+    def reqPositions(self): return []
     def accountSummary(self): return [N(tag="NetLiquidation", value="1057000.5")]
     def whatIfOrder(self, *a): raise AssertionError("aucun ordre, même simulé")
     def placeOrder(self, *a): raise AssertionError("aucun ordre")
