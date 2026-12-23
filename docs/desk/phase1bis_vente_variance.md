@@ -207,3 +207,14 @@ sur prix d'options.
 À *N* = 0,50, la volatilité égale celle du S&P 500 et la pire baisse aussi :
 même risque que le marché, Sharpe meilleur. Mais c'est hors charte, et la
 charte ne se change qu'au point d'étape.
+
+---
+
+## Relecture — 2026-12-23
+
+Les quatre critères passent sur 1990-2026, mais **grâce aux années d'avant 2007**.
+Depuis mai 2007, l'alpha est nul ([−2,0 ; +2,1] %/an) et le Sharpe est sous celui
+du S&P 500. De plus, ce test vend au prix du VIX, alors qu'un iron butterfly vend
+les options au cours du marché, environ 4 points moins chères : à ce prix, la
+stratégie perd depuis 2007. Détail : `volatilite_six_marches.md`, dernière partie.
+**À lire avant toute décision d'armement.**

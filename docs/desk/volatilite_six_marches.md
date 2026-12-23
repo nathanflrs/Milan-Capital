@@ -123,3 +123,99 @@ marché à la fois, et les **frais qui annulent le gain** de chaque marché.
   sauts), pas les gains.
 
 Script : `scripts/test_volatilite_six_marches.py`.
+
+---
+
+## Résultats — mesurés le 2026-12-23
+
+**Verdict : échec. B1, B2, B4 et B5 échouent ; seul B3 passe. Piste abandonnée,
+comme décidé d'avance.** Répartir la vente de volatilité sur six marchés fait
+moins bien que le S&P 500 seul, aux 21 jours de départ sur 21.
+
+*Contrôles du moteur : Sharpe de la phase 1-bis retrouvé (0,865 pour 0,86), taille
+retrouvée (0,11 %), gain nul à volatilités égales. Un second calcul, écrit
+séparément sans code commun pour les périodes, donne les mêmes Sharpe à la
+quatrième décimale. Données jusqu'au 21 décembre 2026.*
+
+### Les six ensemble, mai 2007 → décembre 2026
+
+| Frais déduits, départ médian | Six marchés | S&P 500 seul |
+|---|---|---|
+| Sharpe | **0,14** | 0,45 |
+| Sharpe de l'indice S&P 500, mêmes périodes | 0,58 | 0,59 |
+| Gain au-dessus du taux sans risque, à −15 % de pire baisse | +0,6 %/an | +2,3 %/an |
+| Alpha | [−3,0 ; +1,1] %/an | [−1,8 ; +3,0] %/an |
+| Bêta | 0,15 | 0,18 |
+| Depuis 2015 | −0,2 %/an | +2,3 %/an |
+| Pire période | −11,3 % (mars 2020) | −9,3 % (mars 2020) |
+
+| Critère | Résultat | Départs qui passent |
+|---|---|---|
+| B1 — Sharpe ≥ indice | ❌ 0,14 < 0,58 | 0 / 21 |
+| B2 — alpha au-dessus de zéro | ❌ | 0 / 21 |
+| B3 — bêta < 0,3 | ✅ 0,15 | 21 / 21 |
+| B4 — gain depuis 2015 | ❌ −0,2 %/an | 9 / 21 |
+| B5 — mieux que le S&P 500 seul | ❌ écart −0,28 [−0,60 ; −0,03] | 0 / 21 |
+
+### Marché par marché, toute l'histoire de chacun
+
+| | Gain moyen par période, en % de la mise [99 %] | Depuis 2015 | Frais comptés | Frais qui annulent le gain | A |
+|---|---|---|---|---|---|
+| S&P 500 | +10,6 [+5,4 ; +15,2] | +7,6 | 1,0 | 2,9 | référence |
+| Petites US | +5,8 [−1,3 ; +11,0] | +6,0 | 1,0 | 2,3 | ❌ |
+| Nasdaq 100 | +4,3 [−2,1 ; +9,9] | +0,4 | 1,0 | 1,9 | ❌ |
+| Pétrole | +3,5 [−2,7 ; +8,6] | +1,8 | 2,5 | 3,6 | ❌ |
+| Or | −0,4 [−9,2 ; +6,8] | −2,2 | 1,5 | 1,5 | ❌ |
+| Émergents | −12,2 [−24,3 ; −2,9] | −16,0 | 4,0 | 2,3 | ❌ |
+
+Aucun nouveau marché ne passe.
+
+### Pourquoi
+
+1. **Les frais mangent la diversification.** Sharpe des six contre S&P 500 seul :
+   1,04 contre 0,89 sans frais ; 0,52 contre 0,45 à 1 point partout ; 0,14 contre
+   0,45 aux frais réels ; −0,82 contre 0,01 à frais doublés. (Sans frais et à
+   1 point partout : hors protocole.) L'avantage existe pour celui qui **encaisse**
+   l'écart achat-vente, pas pour celui qui le paie.
+2. **Six marchés ne font que 1,4 pari indépendant.** Corrélation des gains avec le
+   S&P 500 : Nasdaq 0,95, petites US 0,88, émergents 0,81, pétrole 0,58, or 0,36.
+   Dans les 10 % pires périodes du S&P 500, tous perdent en moyenne.
+3. **Le pire krach touche tout.** La répartition amortit 5 épisodes sur 7 (2008 :
+   −8,0 % contre −11,9 %), mais aggrave mars 2020 (−10,9 % contre −8,9 %) : les six
+   perdent ensemble.
+
+Le résultat ne tient pas à un marché : en retirer n'importe lequel laisse les
+autres sous le S&P 500 seul (0,34 au mieux, sans les émergents, contre 0,45).
+Sur la période commune aux six : 0,07 contre 0,53. Sans plafond : 0,02 contre 0,29.
+
+### Une erreur dans le protocole
+
+La section 6 dit que notre vendeur ne fait pas de couverture en delta. C'est faux :
+il est prévu qu'il se couvre en futures MES deux fois par jour
+(`phase2_observation.md`, section 2). Cela ne touche aucun chiffre.
+
+### Hors protocole — ce que la mesure révèle sur le vendeur S&P 500
+
+*Ajouté après la mesure. Script : `scripts/relecture_vendeur_sp500.py`. Taille de
+la phase 1-bis, 0,11 % du capital par point.*
+
+| Prix vendu | 1990 → mai 2007 | mai 2007 → fin |
+|---|---|---|
+| VIX − 1 point (phase 1-bis) | +3,7 %/an, alpha [+2,6 ; +4,0] | +1,7 %/an, alpha **[−2,0 ; +2,1]** |
+| Options au cours du marché (VXO corrigé − 0,2 pt, fin en 2021) | +2,4 %/an, alpha [+1,3 ; +2,8] | **−1,6 %/an**, alpha [−5,9 ; −1,4] |
+| Options au cours du marché (0,80 × VIX, relevé XSP) | +0,5 %/an, alpha [−0,9 ; +1,0] | **−2,2 %/an**, alpha [−5,9 ; −1,4] |
+
+1. **Le succès de la phase 1-bis vient d'avant 2007.** Depuis, le Sharpe (0,41)
+   est sous celui de l'indice (0,59) aux 21 départs, et l'alpha est nul. Même
+   constat depuis 2010, donc sans la crise de 2008 (0,63 contre 0,88).
+2. **Le prix supposé n'est pas celui qu'on vend.** Sur nos 40 photos XSP, les
+   options au cours du marché s'échangent 4,2 points sous le VIX en moyenne. Le
+   gain du S&P 500 s'annule à 2,9 points de frais sur toute l'histoire.
+3. **Conséquence pour la phase 2.** Son critère F4 compare le vendeur au VIX avec
+   1,5 point de tolérance : il échouerait par construction.
+
+**Ce que cela ne prouve pas :** l'iron butterfly exact (échelle hebdomadaire,
+ailes, sortie à 7 jours, couverture MES) n'a toujours pas été rejoué sur une
+longue période. Le VXO porte sur le S&P 100, et sa correction en jours
+calendaires est une convention. Mais la preuve sur laquelle reposait l'armement
+ne tient plus.
