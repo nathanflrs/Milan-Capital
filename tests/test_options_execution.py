@@ -78,7 +78,13 @@ class FauxIB:
     ("false", "true", "simulation"), (None, None, "simulation"), ("TRUE ", "True", "reel")])
 def test_deux_verrous(desk, exe, mode):
     env = {k: v for k, v in (("DESK_ENABLED", desk), ("EXECUTION_ENABLED", exe)) if v is not None}
-    assert ex.mode_autorise(env) == mode
+    assert ex.mode_autorise(env, arrete_le=None) == mode
+
+
+def test_l_arret_du_vendeur_prime_sur_les_verrous():
+    # Arrêt décidé par Nathan le 2026-12-23 : aucun réglage de .env ne le lève.
+    assert ex.mode_autorise({"DESK_ENABLED": "true", "EXECUTION_ENABLED": "true"}) == ex.MODE_ARRET
+    assert ex.mode_autorise({}) == ex.MODE_ARRET
 
 
 # ── Prix ────────────────────────────────────────────────────────────────────

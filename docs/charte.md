@@ -180,3 +180,11 @@ tableau des budgets de l'amendement 1.*
 La règle de départ du pod a échoué sur 16 ans. Il continue à demi-taille jusqu'à
 70 titres choisis par Claude, puis s'arrête si son tri n'a pas fait ses preuves :
 raisons et critère dans `docs/desk/pods.md`, amendement 2.
+
+---
+
+## Amendement 3 — 2026-12-23 : le vendeur de volatilité est arrêté (décision du CIO)
+
+*Décidé par Nathan après le rejeu aux vrais prix (`docs/desk/iron_butterfly_exact.md`).*
+Le pod « Vendeur de volatilité » de l'amendement 1 ne trade plus, simulation comprise.
+L'acheteur de volatilité, le Prop Trader et les limites du fonds ne changent pas.

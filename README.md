@@ -72,7 +72,7 @@ budget, its own ledger and its own scorecard.
 
 | Pod | What it does | Who decides | Status |
 |---|---|---|---|
-| **Volatility seller** | Sells one iron butterfly a week on XSP (mini S&P 500 index options), ~30 days to expiry, wings at 2.5× the expected move, closed at 7 days. Hedges its market exposure with MES futures at 10:30 and 15:30. | Code. The Risk Manager reviews every opening. | Simulation until January 2027 |
+| **Volatility seller** | Sells one iron butterfly a week on XSP (mini S&P 500 index options), ~30 days to expiry, wings at 2.5× the expected move, closed at 7 days. Hedges its market exposure with MES futures at 10:30 and 15:30. | Code. The Risk Manager reviewed every opening. | **Stopped on 23 December 2026**: failed its test on real option prices |
 | **Volatility buyer** | Buys a straddle the afternoon before a large company reports, but only when the options price less than 85% of the move the stock usually makes on earnings. Sells next morning, whatever happens. | Code only | Live on paper |
 | **Prop trader** | Long or short S&P 500 stocks that just reacted hard to earnings. | Code shortlists, Claude picks, the Risk Manager reviews, code sizes the trade and sends it with a stop at the broker. | Live on paper |
 
@@ -149,18 +149,23 @@ code-only.
 Twice the options looked cheap, and twice the stock moved even less. Two
 trades say nothing yet, so the rule stays exactly as written.
 
-### Volatility seller: no real trade yet
+### Volatility seller: stopped before its first real trade
 
-It proposes a butterfly every week in simulation, and the Risk Manager
-reviews it. On 11 November it said no:
+Replayed on real option prices, 407 weeks from 2019 to 2026, it loses $17 a
+week per contract after costs (95% interval: −$70 to +$35). Sharpe −0.22,
+against 0.72 for the S&P 500. The rule written beforehand said stop, so it
+stopped ([test and results, in French](docs/desk/iron_butterfly_exact.md)).
+
+In simulation, the Risk Manager reviewed each proposal. On 11 November it
+said no:
 
 ```text
 Blocked: the implied vol sold (14.47%) is 7.33 points below 21-day realised vol (21.8%),
 and equal to 63-day (14.52%): no variance premium.
 ```
 
-Every block gets scored at expiry: would the butterfly have made or lost
-money? A Risk Manager that blocks winners will show it.
+Every block was scored at expiry: would the butterfly have made or lost
+money?
 
 ### The AI team
 

@@ -41,7 +41,9 @@ achetés, revendus, mouvement prévu contre réel). Ordres simulés ou réels, e
 pourquoi.
 3. L'équipe : ce qu'a fait chaque membre (briefing, veille, relectures du \
 Risk Manager), avec leurs conclusions, et leur coût.
-4. Le protocole : où en sont les critères F1 à F5 et P1.
+4. Le protocole : où en sont les critères F1 à F5 et P1. Quand le mode est \
+« arrete », le vendeur ne trade plus : ses séances ne font que relever la \
+valeur du fonds. Ce n'est ni une panne ni un écart, une phrase suffit.
 5. La calibration du Research Analyst : sa gravité annoncée contre le \
 mouvement réel du marché, sur les jours disponibles.
 6. Ce que le CIO doit savoir ou décider — vide si rien.
@@ -57,7 +59,7 @@ class EtatCritere(BaseModel):
 
 
 class Rapport(sc.Memo):
-    mode: Literal["simulation", "reel", "inconnu"]
+    mode: Literal["simulation", "reel", "arrete", "inconnu"]
     le_fonds: str
     le_desk: str
     l_equipe: str

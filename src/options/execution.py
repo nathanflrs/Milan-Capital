@@ -5,6 +5,10 @@ Pièce 5 de la couche options : envoyer les ordres.
 C'est la seule pièce du desk qui peut toucher au courtier. Elle est donc
 construite autour d'une règle : **par défaut, elle ne transmet rien.**
 
+**Depuis le 2026-12-23, le vendeur est arrêté** (`VENDEUR_ARRETE_LE`) : aucun
+de ces deux modes ne tourne plus. Les fonctions d'envoi restent, l'acheteur
+de volatilité s'en sert.
+
 Deux modes
 ----------
 - **simulation** (par défaut) : chaque ordre est soumis à IBKR en
@@ -46,7 +50,13 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable, List, Optional, Sequence, Tuple
 
-MODE_SIMULATION, MODE_REEL = "simulation", "reel"
+MODE_SIMULATION, MODE_REEL, MODE_ARRET = "simulation", "reel", "arrete"
+
+# Le vendeur est arrêté, simulation comprise (Nathan, 2026-12-23) : rejoué aux
+# vrais prix de 2019 à 2026, il échoue aux trois critères écrits d'avance
+# (docs/desk/iron_butterfly_exact.md). L'arrêt est écrit ici, pas dans .env :
+# aucun verrou ne peut le relancer par erreur.
+VENDEUR_ARRETE_LE: Optional[str] = "2026-12-23"
 
 ECHELON_COMBO = 0.05
 ECHELON_MES = 0.25
@@ -60,8 +70,11 @@ COLONNES = ["horodatage", "mode", "instrument", "quantite", "prix_limite", "stat
             "rempli", "prix_moyen", "commission", "marge_initiale", "detail"]
 
 
-def mode_autorise(env=None) -> str:
-    """'reel' seulement si les DEUX verrous sont ouverts ; sinon 'simulation'."""
+def mode_autorise(env=None, arrete_le: Optional[str] = VENDEUR_ARRETE_LE) -> str:
+    """'arrete' tant que l'arrêt est écrit dans le code, quels que soient les
+    verrous ; sinon 'reel' si les DEUX verrous sont ouverts, 'simulation' à défaut."""
+    if arrete_le:
+        return MODE_ARRET
     env = os.environ if env is None else env
     ouvert = lambda k: str(env.get(k, "false")).strip().lower() == "true"
     return MODE_REEL if ouvert("DESK_ENABLED") and ouvert("EXECUTION_ENABLED") else MODE_SIMULATION

@@ -172,3 +172,17 @@ La phase 1-bis validait la vente de variance au prix « VIX − 1 », sur 1990-2
 bloc. Deux erreurs s'y cachaient : les options au cours, celles que vend un iron
 butterfly, valent environ 17 % de moins que le VIX, et l'essentiel de l'avantage datait
 d'avant 2007. Il fallait rejouer la structure exacte **avant** d'écrire le code du desk.
+
+---
+
+## 8. Décision — 2026-12-23
+
+**Nathan décide l'arrêt du vendeur, simulation comprise.** Il est écrit dans le code
+(`VENDEUR_ARRETE_LE`, `src/options/execution.py`) : aucun verrou de `.env` ne le lève.
+
+Les séances de 10 h 30 et 15 h 30 continuent, pour un seul usage : relever la valeur du
+fonds dans `logs/desk/seances.csv`, que lisent le Prop Trader (plus haut du fonds), le
+Middle Office et la salle des marchés. Plus de photo de chaîne à la séance, plus de
+relecture payante, plus d'ordre simulé. Le collecteur d'options de 15 h 45 continue.
+
+Le vendeur n'a jamais ouvert de position réelle : il n'y avait rien à fermer.

@@ -196,6 +196,8 @@ def criteres(seances_toutes: List[dict], evts: List[dict], livre_: dict) -> dict
     mode = seances_toutes[-1]["mode"] if seances_toutes else None
     return {
         "mode": mode,
+        "vendeur": ("Arrêté le 2026-12-23 (docs/desk/iron_butterfly_exact.md) : ses séances ne "
+                    "font que relever la valeur du fonds." if mode == "arrete" else "En service."),
         "seances_enregistrees": len(seances_toutes),
         "F1_incidents_critiques": len(critiques),
         "F2_ecarts_avec_le_courtier": len(ecarts),

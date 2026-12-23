@@ -261,6 +261,10 @@ tail -4 /opt/milan/logs/options_chain/journal.csv
 journalctl -u milan-options --since today
 ```
 
+**Vendeur arrêté le 2026-12-23** (`docs/desk/iron_butterfly_exact.md`) : ses deux
+séances ne font plus que relever la valeur du fonds, quels que soient les
+verrous ci-dessous. Les laisser actives : le Prop Trader et la salle lisent ce relevé.
+
 Le desk de volatilité tient deux séances par jour (`milan-desk-1030.timer`,
 `milan-desk-1530.timer`, heure de New York). **Tant que `DESK_ENABLED` n'est
 pas à `true` dans `/opt/milan/.env`, elles tournent en simulation** : chaque

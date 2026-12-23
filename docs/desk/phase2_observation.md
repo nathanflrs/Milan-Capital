@@ -203,3 +203,12 @@ même exigence aurait aussi empêché de **fermer** un barreau à 7 jours.
 Rejoué sur les 32 photos de 10 h 30 : **27 séances ouvrables au lieu de 18**.
 Les 5 refus restants sont de vraies cotations manquantes. La deuxième demande
 de prix n'a pas encore tourné face à IBKR.
+
+---
+
+## Amendement 4 — 2026-12-23 : le vendeur est arrêté, l'observation s'arrête avec lui
+
+*Décidé par Nathan le 2026-12-23.* La structure exacte de ce protocole, rejouée aux vrais
+prix de 2019 à 2026, échoue aux trois critères écrits d'avance
+(`docs/desk/iron_butterfly_exact.md`). Aucun cycle réel n'a été ouvert. Les critères F1 à
+F5 et P1 restent sans verdict, et l'amendement 3 n'aura pas servi en réel.

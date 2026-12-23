@@ -19,6 +19,11 @@ DESK_ENABLED et EXECUTION_ENABLED ne sont pas tous deux ouverts. En
 simulation, les ordres sont soumis à IBKR en whatIf, rien n'est transmis, et
 le registre ne bouge pas — on voit ce que le desk *aurait* fait.
 
+**Arrêté depuis le 2026-12-23** (execution.VENDEUR_ARRETE_LE) : la séance
+s'arrête après l'étape 2. Elle relève la valeur du fonds, que lisent le plus
+haut du Prop Trader, le Middle Office et la salle des marchés, et ne décide
+plus rien : ni photo de chaîne, ni relecture payante, ni ordre, même simulé.
+
 Chaque action est publiée sur le bus d'événements (type « desk », rôle dans
 meta) : c'est ce que la salle des marchés affichera.
 """
@@ -176,6 +181,16 @@ def seance(moment: str, aujourd_hui: Optional[date] = None,
         inconnues = [l for l in rap.hors_desk if not l.startswith(("STK ", "OPT "))]
         if inconnues:
             dire(dc.MO, f"Lignes inconnues dans le compte : {', '.join(inconnues)}.", "warning")
+
+        if mode == ex.MODE_ARRET:
+            _noter_seance(aujourd_hui, moment, mode, vl, livre, 0.0, 0)
+            if livre.barreaux or any(livre.mes.values()):
+                dire(dc.MO, "Vendeur arrêté, mais son registre n'est pas vide : "
+                            "positions à fermer à la main.", "critical")
+                return 1
+            dire(dc.MO, f"Vendeur arrêté depuis le {ex.VENDEUR_ARRETE_LE} : aucune décision. "
+                        f"Valeur liquidative {vl:,.0f} $.")
+            return 0
 
         # Photo propre à la séance : l'échéance cible (25-35 j) ET celles des
         # barreaux ouverts, même sous 7 jours — sinon un barreau dont la
